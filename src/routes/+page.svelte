@@ -1,156 +1,168 @@
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
+  import { Editor, rootCtx, defaultValueCtx } from "@milkdown/core";
+  import { commonmark } from "@milkdown/preset-commonmark";
+  import { gfm } from "@milkdown/preset-gfm";
+  import { nord } from "@milkdown/theme-nord";
 
-  let name = $state("");
-  let greetMsg = $state("");
+  const markdown = `Welcome to **Gosunote**.`;
 
-  async function greet(event: Event) {
-    event.preventDefault();
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    greetMsg = await invoke("greet", { name });
+  function editor(dom) {
+    Editor.make()
+      .config((ctx) => {
+        ctx.set(rootCtx, dom);
+        ctx.set(defaultValueCtx, markdown);
+      })
+      .config(nord)
+      .use(commonmark)
+      .use(gfm)
+      .create();
   }
 </script>
 
-<main class="container">
-  <h1>Welcome to Tauri + Svelte</h1>
-
-  <div class="row">
-    <a href="https://vitejs.dev" target="_blank">
-      <img src="/vite.svg" class="logo vite" alt="Vite Logo" />
-    </a>
-    <a href="https://tauri.app" target="_blank">
-      <img src="/tauri.svg" class="logo tauri" alt="Tauri Logo" />
-    </a>
-    <a href="https://kit.svelte.dev" target="_blank">
-      <img src="/svelte.svg" class="logo svelte-kit" alt="SvelteKit Logo" />
-    </a>
-  </div>
-  <p>Click on the Tauri, Vite, and SvelteKit logos to learn more.</p>
-
-  <form class="row" onsubmit={greet}>
-    <input id="greet-input" placeholder="Enter a name..." bind:value={name} />
-    <button type="submit">Greet</button>
-  </form>
-  <p>{greetMsg}</p>
+<main class="milkdown-container">
+  <div use:editor class="milkdown-editor"></div>
 </main>
 
 <style>
-.logo.vite:hover {
-  filter: drop-shadow(0 0 2em #747bff);
-}
-
-.logo.svelte-kit:hover {
-  filter: drop-shadow(0 0 2em #ff3e00);
-}
-
-:root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
-
-  color: #0f0f0f;
-  background-color: #f6f6f6;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-.container {
-  margin: 0;
-  padding-top: 10vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
-}
-
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
-}
-
-.logo.tauri:hover {
-  filter: drop-shadow(0 0 2em #24c8db);
-}
-
-.row {
-  display: flex;
-  justify-content: center;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-
-a:hover {
-  color: #535bf2;
-}
-
-h1 {
-  text-align: center;
-}
-
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
-}
-
-button {
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
-}
-
-input,
-button {
-  outline: none;
-}
-
-#greet-input {
-  margin-right: 5px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
+  :global(body) {
+    margin: 0;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    color: #212529;
   }
 
-  a:hover {
-    color: #24c8db;
+  .milkdown-container {
+    width: 100%;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
   }
 
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
+  .milkdown-editor {
+    flex: 1;
+    padding: 1rem;
+    font-size: 1rem;
+    overflow-y: auto;
   }
-  button:active {
-    background-color: #0f0f0f69;
-  }
-}
 
+  /* Custom Milkdown theme overrides for grayscale */
+  :global(.milkdown) {
+    background: transparent !important;
+    color: #212529 !important;
+  }
+
+  :global(.milkdown .editor) {
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+    padding: 0 !important;
+  }
+
+  :global(.milkdown .prose) {
+    max-width: none !important;
+    color: #212529 !important;
+  }
+
+  /* Code blocks styling */
+  :global(.milkdown pre) {
+    background: #e9ecef !important;
+    border: 1px solid #dee2e6 !important;
+    border-radius: 6px !important;
+    padding: 0.75rem !important;
+    color: #212529 !important;
+  }
+
+  :global(.milkdown code) {
+    background: #e9ecef !important;
+    color: #212529 !important;
+    padding: 0.2rem 0.4rem !important;
+    border-radius: 3px !important;
+    font-family: "Consolas", "Monaco", "Courier New", monospace !important;
+  }
+
+  :global(.milkdown pre code) {
+    background: transparent !important;
+    padding: 0 !important;
+  }
+
+  /* Headers */
+  :global(.milkdown h1) {
+    color: #495057 !important;
+    font-size: 1.5em !important;
+    margin: 0.5em 0 !important;
+  }
+
+  :global(.milkdown h2) {
+    color: #495057 !important;
+    font-size: 1.3em !important;
+    margin: 0.5em 0 !important;
+  }
+
+  :global(.milkdown h3) {
+    color: #495057 !important;
+    font-size: 1.1em !important;
+    margin: 0.5em 0 !important;
+  }
+
+  /* Paragraphs */
+  :global(.milkdown p) {
+    margin: 0.4em 0;
+    line-height: 1.2;
+  }
+
+  /* Strong and emphasis */
+  :global(.milkdown strong) {
+    font-weight: 600 !important;
+  }
+
+  :global(.milkdown em) {
+    font-style: italic !important;
+  }
+
+  /* Lists */
+  :global(.milkdown ul, .milkdown ol) {
+    margin: 0.5em 0 !important;
+    padding-left: 1.5em !important;
+  }
+
+  :global(.milkdown li) {
+    margin: 0.25em 0 !important;
+  }
+
+  /* Task list styling */
+  :global(.milkdown .task-list-item) {
+    list-style: none !important;
+    margin: 0.25em 0 !important;
+    position: relative !important;
+  }
+
+  :global(.milkdown .task-list-item-checkbox) {
+    margin-right: 0.5em !important;
+    transform: scale(1.1) !important;
+    accent-color: #495057 !important;
+    cursor: pointer !important;
+  }
+
+  :global(.milkdown .task-list-item.checked) {
+    color: #6c757d !important;
+    text-decoration: line-through !important;
+  }
+
+  /* Blockquotes */
+  :global(.milkdown blockquote) {
+    border-left: 4px solid #dee2e6 !important;
+    margin: 0.5em 0 !important;
+    padding-left: 1rem !important;
+    color: #6c757d !important;
+  }
+
+  /* Remove theme-specific colors */
+  :global(.milkdown [data-theme]) {
+    background: transparent !important;
+  }
+
+  /* Selection and cursor */
+  :global(.milkdown .ProseMirror-selectednode) {
+    background: rgba(0, 0, 0, 0.1) !important;
+  }
 </style>

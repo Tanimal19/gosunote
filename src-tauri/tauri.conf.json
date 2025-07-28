@@ -12,9 +12,16 @@
   "app": {
     "windows": [
       {
-        "title": "gosunote",
-        "width": 800,
-        "height": 600
+        "title": "Gosunote",
+        "width": 320,
+        "height": 400,
+        "resizable": true,
+        "minimizable": true,
+        "maximizable": false,
+        "closable": true,
+        "alwaysOnTop": true,
+        "transparent": false,
+        "decorations": true
       }
     ],
     "security": {
