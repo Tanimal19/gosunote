@@ -13,17 +13,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@milkdown/core": "^7.15.2",
-    "@milkdown/ctx": "^7.15.2",
-    "@milkdown/plugin-cursor": "^7.15.2",
-    "@milkdown/plugin-history": "^7.15.2",
-    "@milkdown/plugin-listener": "^7.15.2",
-    "@milkdown/preset-commonmark": "^7.15.2",
-    "@milkdown/preset-gfm": "^7.15.2",
-    "@milkdown/theme-nord": "^7.15.2",
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-opener": "^2",
-    "marked": "^16.1.1"
+    "@milkdown/kit": "^7.15.2"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^3.0.6",

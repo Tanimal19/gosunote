@@ -1,20 +1,47 @@
 <script lang="ts">
-  import { Editor, rootCtx, defaultValueCtx } from "@milkdown/core";
-  import { commonmark } from "@milkdown/preset-commonmark";
-  import { gfm } from "@milkdown/preset-gfm";
-  import { nord } from "@milkdown/theme-nord";
+  import { Editor, rootCtx, defaultValueCtx } from "@milkdown/kit/core";
+  import {
+    listItemBlockComponent,
+    listItemBlockConfig,
+  } from "@milkdown/kit/component/list-item-block";
+  import { commonmark } from "@milkdown/kit/preset/commonmark";
+  import { gfm } from "@milkdown/kit/preset/gfm";
 
-  const markdown = `Welcome to **Gosunote**.`;
-
-  function editor(dom) {
-    Editor.make()
+  function editor(dom: HTMLElement) {
+    const MakeEditor = Editor.make()
       .config((ctx) => {
         ctx.set(rootCtx, dom);
-        ctx.set(defaultValueCtx, markdown);
+        ctx.set(
+          defaultValueCtx,
+          `Welcome to **Gosunote**.
+
+## Todo List
+- [x] Completed task
+- [ ] Incomplete task  
+- [ ] Another task
+
+## Regular List
+- Regular bullet point
+- Another bullet point
+
+Try clicking the checkboxes above!`
+        );
+        ctx.set(listItemBlockConfig.key, {
+          renderLabel: ({ label, listType, checked, readonly }) => {
+            if (checked == null) {
+              if (listType === "bullet") return "•";
+              return label; // e.g. '1.', '2.', ...
+            }
+            // Return HTML for custom styled checkboxes
+            return checked
+              ? '<span class="custom-checkbox checked">✓</span>'
+              : '<span class="custom-checkbox unchecked"></span>';
+          },
+        });
       })
-      .config(nord)
       .use(commonmark)
       .use(gfm)
+      .use(listItemBlockComponent)
       .create();
   }
 </script>
@@ -25,7 +52,7 @@
 
 <style>
   :global(html) {
-    background: hsl(0, 3%, 6%, 60%) !important;
+    background: hsl(0, 3%, 6%, 60%);
   }
 
   :global(body) {
@@ -37,7 +64,6 @@
     height: 100vh;
     display: flex;
     flex-direction: column;
-    background: transparent;
   }
 
   .milkdown-editor {
@@ -48,73 +74,87 @@
     overflow-y: auto;
   }
 
-  /* Custom Milkdown theme overrides for grayscale */
   :global(.milkdown .editor) {
-    background: transparent !important;
-    border: none !important;
-    outline: none !important;
-    padding: 0 !important;
+    border: none;
+    outline: none;
+    padding: 0;
   }
 
-  /* Paragraphs */
-  :global(.milkdown p) {
-    margin: 0.4em 0;
+  :global(.milkdown .prose) {
+    max-width: none;
+  }
+
+  :global(.ProseMirror ol, .ProseMirror ul) {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    margin-left: 0;
+    padding-left: 0;
+  }
+
+  :global(.milkdown-list-item-block) {
+    & > .list-item {
+      gap: 6px;
+      display: flex;
+      align-items: flex-start;
+      margin: 0;
+      padding: 0.1em 0;
+    }
+
+    & > .list-item > .children {
+      min-width: 0;
+      flex: 1;
+      margin: 0;
+      padding: 0;
+    }
+  }
+
+  /* Custom checkbox styling */
+  :global(.custom-checkbox) {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid hsl(55, 10%, 50%);
+    border-radius: 3px;
+    background: transparent;
+    position: relative;
+    transition: all 0.2s ease;
+  }
+
+  :global(.custom-checkbox.checked) {
+    background: hsl(55, 10%, 79%);
+    border-color: hsl(55, 10%, 79%);
+    color: hsl(0, 3%, 6%);
+    font-weight: bold;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :global(.custom-checkbox.unchecked) {
+    background: transparent;
+    border-color: hsl(55, 10%, 50%);
+  }
+
+  :global(.custom-checkbox:hover) {
+    border-color: hsl(55, 10%, 79%);
+    background: hsl(55, 10%, 10%);
+  }
+
+  :global(.custom-checkbox.checked:hover) {
+    background: hsl(55, 10%, 89%);
+  }
+
+  /* Ensure content aligns with marker */
+  :global(.milkdown-list-item-block .content-dom) {
+    margin: 0;
+    padding: 0;
+  }
+
+  :global(.milkdown-list-item-block .content-dom p) {
+    margin: 0;
+    padding: 0;
     line-height: 1.2;
-  }
-
-  /* Strong and emphasis */
-  :global(.milkdown strong) {
-    font-weight: 600 !important;
-  }
-
-  :global(.milkdown em) {
-    font-style: italic !important;
-  }
-
-  /* Lists */
-  :global(.milkdown ul, .milkdown ol) {
-    margin: 0.5em 0 !important;
-    padding-left: 1.5em !important;
-  }
-
-  :global(.milkdown li) {
-    margin: 0.25em 0 !important;
-  }
-
-  /* Task list styling */
-  :global(.milkdown .task-list-item) {
-    list-style: none !important;
-    margin: 0.25em 0 !important;
-    position: relative !important;
-  }
-
-  :global(.milkdown .task-list-item-checkbox) {
-    margin-right: 0.5em !important;
-    transform: scale(1.1) !important;
-    accent-color: #495057 !important;
-    cursor: pointer !important;
-  }
-
-  :global(.milkdown .task-list-item.checked) {
-    color: #6c757d !important;
-    text-decoration: line-through !important;
-  }
-
-  /* Blockquotes */
-  :global(.milkdown blockquote) {
-    border-left: 4px solid #dee2e6 !important;
-    margin: 0.5em 0 !important;
-    padding-left: 1rem !important;
-    color: #6c757d !important;
-  }
-
-  /* Remove theme-specific colors */
-  :global(.milkdown [data-theme]) {
-    background: transparent !important;
-  }
-
-  /* Selection and cursor */
-  :global(.milkdown .ProseMirror-selectednode) {
-    background: rgba(0, 0, 0, 0.1) !important;
   }
 </style>
