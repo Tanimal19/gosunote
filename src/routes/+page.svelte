@@ -24,11 +24,12 @@
 </main>
 
 <style>
+  :global(html) {
+    background: hsl(0, 3%, 6%, 60%) !important;
+  }
+
   :global(body) {
-    margin: 0;
     font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-    color: #212529;
   }
 
   .milkdown-container {
@@ -36,72 +37,23 @@
     height: 100vh;
     display: flex;
     flex-direction: column;
+    background: transparent;
   }
 
   .milkdown-editor {
     flex: 1;
     padding: 1rem;
     font-size: 1rem;
+    color: hsl(55, 10%, 79%);
     overflow-y: auto;
   }
 
   /* Custom Milkdown theme overrides for grayscale */
-  :global(.milkdown) {
-    background: transparent !important;
-    color: #212529 !important;
-  }
-
   :global(.milkdown .editor) {
     background: transparent !important;
     border: none !important;
     outline: none !important;
     padding: 0 !important;
-  }
-
-  :global(.milkdown .prose) {
-    max-width: none !important;
-    color: #212529 !important;
-  }
-
-  /* Code blocks styling */
-  :global(.milkdown pre) {
-    background: #e9ecef !important;
-    border: 1px solid #dee2e6 !important;
-    border-radius: 6px !important;
-    padding: 0.75rem !important;
-    color: #212529 !important;
-  }
-
-  :global(.milkdown code) {
-    background: #e9ecef !important;
-    color: #212529 !important;
-    padding: 0.2rem 0.4rem !important;
-    border-radius: 3px !important;
-    font-family: "Consolas", "Monaco", "Courier New", monospace !important;
-  }
-
-  :global(.milkdown pre code) {
-    background: transparent !important;
-    padding: 0 !important;
-  }
-
-  /* Headers */
-  :global(.milkdown h1) {
-    color: #495057 !important;
-    font-size: 1.5em !important;
-    margin: 0.5em 0 !important;
-  }
-
-  :global(.milkdown h2) {
-    color: #495057 !important;
-    font-size: 1.3em !important;
-    margin: 0.5em 0 !important;
-  }
-
-  :global(.milkdown h3) {
-    color: #495057 !important;
-    font-size: 1.1em !important;
-    margin: 0.5em 0 !important;
   }
 
   /* Paragraphs */

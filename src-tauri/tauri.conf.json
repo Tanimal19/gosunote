@@ -20,7 +20,7 @@
         "maximizable": false,
         "closable": true,
         "alwaysOnTop": true,
-        "transparent": false,
+        "transparent": true,
         "decorations": true
       }
     ],
