@@ -1,49 +1,20 @@
 <script lang="ts">
-  import { Editor, rootCtx } from "@milkdown/kit/core";
-  import {
-    listItemBlockComponent,
-    listItemBlockConfig,
-  } from "@milkdown/kit/component/list-item-block";
-  import { commonmark } from "@milkdown/kit/preset/commonmark";
-  import { gfm } from "@milkdown/kit/preset/gfm";
-  import { history } from "@milkdown/kit/plugin/history";
-  import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
+  import { createEditor } from "../lib";
 
-  function editor(dom: HTMLElement) {
-    const MakeEditor = Editor.make()
-      .config((ctx) => {
-        ctx.set(rootCtx, dom);
-
-        const listener = ctx.get(listenerCtx);
-        listener.markdownUpdated((ctx, markdown, prevMarkdown) => {
-          if (markdown !== prevMarkdown) {
-            // handle auto-saving
-          }
-        });
-
-        /* custom list block */
-        ctx.set(listItemBlockConfig.key, {
-          renderLabel: ({ label, listType, checked, readonly }) => {
-            if (checked == null) {
-              if (listType === "bullet") return "•";
-              return label;
-            }
-            return checked
-              ? '<span class="custom-checkbox">[x]</span>'
-              : '<span class="custom-checkbox">[ ]</span>';
-          },
-        });
-      })
-      .use(commonmark)
-      .use(gfm)
-      .use(listItemBlockComponent)
-      .use(history)
-      .use(listener)
-      .create();
+  /**
+   * Initialize the Milkdown editor when the component mounts
+   */
+  function initializeEditor(dom: HTMLElement) {
+    createEditor(dom, {
+      onMarkdownUpdate: (markdown, prevMarkdown) => {
+        // TODO: Implement auto-saving functionality
+        console.log("Markdown updated:", { markdown, prevMarkdown });
+      },
+    });
   }
 </script>
 
-<div use:editor class="milkdown-container"></div>
+<div use:initializeEditor class="milkdown-container"></div>
 <div class="footer-bar"></div>
 
 <style>
