@@ -16,7 +16,6 @@ Gosunote (from *ゴースト / gosuto*, Japanese for "ghost") is a minimal stick
 ## ✨ Features
 
 - [x] **Markdown Editor** with live preview
-- [x] **Code highlighting** using `highlight.js`
 - [x] **Multi-note management**
 - [x] **Global hotkeys** for note switching
 - [x] **Always on top** and **transparent background**

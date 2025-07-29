@@ -49,6 +49,7 @@
 <style>
   :global(html) {
     background: hsl(48, 100%, 97%);
+    transition: background 0.3s ease;
   }
 
   :global(body) {
@@ -62,6 +63,7 @@
     align-items: center;
     justify-content: center;
     user-select: none;
+    transition: background 0.3s ease;
   }
 
   .milkdown-container {
