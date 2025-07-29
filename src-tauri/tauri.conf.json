@@ -17,11 +17,11 @@
         "height": 400,
         "resizable": true,
         "minimizable": true,
-        "maximizable": false,
+        "maximizable": true,
         "closable": true,
         "alwaysOnTop": true,
         "transparent": true,
-        "decorations": true
+        "decorations": false
       }
     ],
     "security": {

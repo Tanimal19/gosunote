@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import TitleBar from "./TitleBar.svelte";
 
   onMount(() => {
     // Prevent default context menu to make it feel more app-like
@@ -21,6 +22,7 @@
 </script>
 
 <main>
+  <TitleBar />
   <slot />
 </main>
 
@@ -39,5 +41,7 @@
   main {
     width: 100vw;
     height: 100vh;
+    display: flex;
+    flex-direction: column;
   }
 </style>
