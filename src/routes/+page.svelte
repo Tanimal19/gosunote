@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Editor, rootCtx, defaultValueCtx } from "@milkdown/kit/core";
+  import { Editor, rootCtx } from "@milkdown/kit/core";
   import {
     listItemBlockComponent,
     listItemBlockConfig,
@@ -13,7 +13,6 @@
     const MakeEditor = Editor.make()
       .config((ctx) => {
         ctx.set(rootCtx, dom);
-        ctx.set(defaultValueCtx, "type something ...");
 
         const listener = ctx.get(listenerCtx);
         listener.markdownUpdated((ctx, markdown, prevMarkdown) => {
@@ -30,8 +29,8 @@
               return label;
             }
             return checked
-              ? '<span class="custom-checkbox checked">✓</span>'
-              : '<span class="custom-checkbox unchecked"></span>';
+              ? '<span class="custom-checkbox">[x]</span>'
+              : '<span class="custom-checkbox">[ ]</span>';
           },
         });
       })
@@ -49,7 +48,7 @@
 
 <style>
   :global(html) {
-    background: hsl(48, 100%, 97%, 75%);
+    background: hsl(48, 100%, 97%);
   }
 
   :global(body) {
@@ -58,7 +57,7 @@
 
   .footer-bar {
     height: 30px;
-    background: hsl(48, 100%, 97%, 75%);
+    background: hsl(48, 100%, 97%);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -87,6 +86,7 @@
     padding: 0 16px;
   }
 
+  /* Markdown styles */
   :global(.milkdown .editor p) {
     margin: 0;
     padding: 0;
@@ -121,40 +121,50 @@
     }
   }
 
+  :global(.milkdown .editor code) {
+    background: hsl(51, 21%, 88%);
+    padding: 1px 3px;
+    border-radius: 4px;
+    font-family: "Consolas", Courier, monospace;
+    color: hsl(5, 61%, 54%);
+  }
+
+  :global(.milkdown .editor pre) {
+    background: hsl(51, 21%, 88%);
+    padding: 8px;
+    border-radius: 4px;
+    font-family: "Consolas", Courier, monospace;
+    overflow-x: auto;
+    white-space: pre-wrap;
+
+    & code {
+      background: transparent;
+      padding: 0;
+      color: hsl(0, 3%, 6%);
+    }
+  }
+
+  :global(.milkdown .editor blockquote) {
+    border-left: 4px solid hsl(55, 10%, 79%);
+    padding-left: 16px;
+    color: hsl(0, 3%, 6%);
+    margin: 0.5em 0;
+    font-style: italic;
+  }
+
   /* checkbox styling */
   :global(.custom-checkbox) {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    border: 2px solid;
-    border-radius: 3px;
-  }
-
-  :global(.custom-checkbox.checked) {
-    background: hsl(55, 10%, 79%);
-    border-color: hsl(55, 10%, 79%);
-    color: hsl(0, 3%, 6%);
-    font-weight: bold;
-    font-size: 12px;
-  }
-
-  :global(.custom-checkbox.unchecked) {
-    background: transparent;
-    border-color: hsl(55, 10%, 50%);
+    display: inline-block;
+    overflow: visible;
+    white-space: nowrap;
+    font-family: "Consolas", Courier, monospace;
   }
 
   :global(.custom-checkbox:hover) {
-    background: hsl(55, 10%, 10%);
-    border-color: hsl(55, 10%, 79%);
+    color: hsl(3, 62%, 42%);
   }
 
-  :global(.custom-checkbox.checked:hover) {
-    background: hsl(55, 10%, 89%);
-  }
-
-  /* Modern minimal scrollbar styling */
+  /* scrollbar styling */
   ::-webkit-scrollbar {
     width: 6px;
   }
