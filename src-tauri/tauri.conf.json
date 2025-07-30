@@ -21,7 +21,9 @@
         "closable": true,
         "alwaysOnTop": false,
         "transparent": true,
-        "decorations": false
+        "decorations": false,
+        "label": "main",
+        "url": "/"
       }
     ],
     "security": {

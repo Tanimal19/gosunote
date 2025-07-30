@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import TitleBar from "./TitleBar.svelte";
 
   onMount(() => {
     // Prevent default context menu to make it feel more app-like
@@ -22,7 +21,6 @@
 </script>
 
 <main>
-  <TitleBar />
   <slot />
 </main>
 
@@ -31,11 +29,17 @@
     box-sizing: border-box;
   }
 
+  :global(html) {
+    background: hsl(48, 100%, 97%);
+    transition: background 0.3s ease;
+  }
+
   :global(body) {
     margin: 0;
     padding: 0;
     overflow: hidden;
     user-select: none;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
   }
 
   main {
