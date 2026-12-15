@@ -13,7 +13,7 @@ It is being rewritten in pure Rust with [GPUI](https://gpui.rs): native renderin
 - [x] **Always on top**, borderless window
 - [x] **Transparent background** (50% black, opaque white text), switchable to a solid background
 - [x] **Global hotkeys** to show / hide the note and toggle transparency
-- [ ] **Multi-line text editor** with IME support (currently a single-line prototype)
+- [x] **Multi-line text editor** with IME support, undo / redo and scrolling
 - [ ] **Basic Markdown**: headings, bold / italic, bullet and numbered lists
   - Markers are hidden, except on the line being edited
 - [ ] **Auto-save** to a local `.md` file (no cloud, no login)
@@ -26,6 +26,8 @@ Not planned for the first version: multi-note management, checklists, code highl
 |---|---|---|
 | Show / hide (global) | `Cmd+Shift+Space` | `Ctrl+Shift+Space` |
 | Transparent / solid (global) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
+| Undo | `Cmd+Z` | `Ctrl+Z` |
+| Redo | `Cmd+Shift+Z` | `Ctrl+Y` |
 | Quit | `Cmd+Q` | `Ctrl+Q` |
 
 ## 🛠️ Development

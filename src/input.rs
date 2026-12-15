@@ -480,7 +480,7 @@ impl TextInput {
         Self {
             focus_handle: cx.focus_handle(),
             content: "".into(),
-            placeholder: "輸入中文測試 IME…".into(),
+            placeholder: "寫點什麼…".into(),
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
