@@ -78,6 +78,14 @@ impl TextLayout {
         self.line_height
     }
 
+    pub fn row_count(&self) -> usize {
+        self.rows.len()
+    }
+
+    pub fn row_range(&self, row_ix: usize) -> Range<usize> {
+        self.rows[row_ix].range.clone()
+    }
+
     pub fn row_for_caret(&self, caret: Caret) -> usize {
         let row_ix = self
             .rows

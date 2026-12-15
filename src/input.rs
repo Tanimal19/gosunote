@@ -19,6 +19,9 @@ actions!(
         Delete,
         Left,
         Right,
+        Up,
+        Down,
+        Newline,
         SelectLeft,
         SelectRight,
         SelectAll,
@@ -40,6 +43,8 @@ pub struct TextInput {
     marked_range: Option<Range<usize>>,
     /// See [`Caret::at_row_end`].
     at_row_end: bool,
+    /// The x position that consecutive up / down presses aim for.
+    goal_x: Option<Pixels>,
     last_layout: Option<TextLayout>,
     last_bounds: Option<Bounds<Pixels>>,
     is_selecting: bool,
@@ -62,6 +67,50 @@ impl TextInput {
         }
     }
 
+    fn up(&mut self, _: &Up, window: &mut Window, cx: &mut Context<Self>) {
+        self.move_vertically(-1, window, cx);
+    }
+
+    fn down(&mut self, _: &Down, window: &mut Window, cx: &mut Context<Self>) {
+        self.move_vertically(1, window, cx);
+    }
+
+    fn move_vertically(&mut self, rows: isize, window: &Window, cx: &mut Context<Self>) {
+        let Some(layout) = self.current_layout() else {
+            return;
+        };
+        let from = if self.selected_range.is_empty() {
+            self.caret()
+        } else {
+            Caret {
+                offset: if rows < 0 {
+                    self.selected_range.start
+                } else {
+                    self.selected_range.end
+                },
+                at_row_end: false,
+            }
+        };
+        let goal_x = self.goal_x.unwrap_or(layout.caret_position(from).x);
+        let target = layout
+            .row_for_caret(from)
+            .checked_add_signed(rows)
+            .filter(|row_ix| *row_ix < layout.row_count())
+            .map(|row_ix| layout.caret_in_row(row_ix, goal_x));
+        match target {
+            Some(caret) => {
+                self.move_to_caret(caret, window, cx);
+                self.goal_x = Some(goal_x);
+            }
+            None if rows < 0 => self.move_to(0, window, cx),
+            None => self.move_to(self.content.len(), window, cx),
+        }
+    }
+
+    fn newline(&mut self, _: &Newline, window: &mut Window, cx: &mut Context<Self>) {
+        self.replace_text_in_range(None, "\n", window, cx);
+    }
+
     fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {
         self.select_to(self.previous_boundary(self.cursor_offset()), window, cx);
     }
@@ -76,11 +125,19 @@ impl TextInput {
     }
 
     fn home(&mut self, _: &Home, window: &mut Window, cx: &mut Context<Self>) {
-        self.move_to(0, window, cx);
+        if let Some(row) = self.current_row() {
+            self.move_to(row.start, window, cx);
+        }
     }
 
     fn end(&mut self, _: &End, window: &mut Window, cx: &mut Context<Self>) {
-        self.move_to(self.content.len(), window, cx);
+        if let Some(row) = self.current_row() {
+            let caret = Caret {
+                offset: row.end,
+                at_row_end: true,
+            };
+            self.move_to_caret(caret, window, cx);
+        }
     }
 
     fn backspace(&mut self, _: &Backspace, window: &mut Window, cx: &mut Context<Self>) {
@@ -189,6 +246,7 @@ impl TextInput {
         self.selected_range = caret.offset..caret.offset;
         self.selection_reversed = false;
         self.at_row_end = caret.at_row_end;
+        self.goal_x = None;
         window.notify_text_selection_changed(&self.focus_handle);
         cx.notify()
     }
@@ -215,6 +273,11 @@ impl TextInput {
             .filter(|layout| layout.text == self.content)
     }
 
+    fn current_row(&self) -> Option<Range<usize>> {
+        let layout = self.current_layout()?;
+        Some(layout.row_range(layout.row_for_caret(self.caret())))
+    }
+
     fn caret_for_mouse_position(&self, position: Point<Pixels>) -> Caret {
         match (self.last_bounds, self.current_layout()) {
             (Some(bounds), Some(layout)) => layout.caret_at(position - bounds.origin),
@@ -239,6 +302,7 @@ impl TextInput {
 
     fn reset_caret_hints(&mut self) {
         self.at_row_end = false;
+        self.goal_x = None;
     }
 
     fn offset_from_utf16(&self, offset: usize) -> usize {
@@ -303,6 +367,7 @@ impl TextInput {
             selection_reversed: false,
             marked_range: None,
             at_row_end: false,
+            goal_x: None,
             last_layout: None,
             last_bounds: None,
             is_selecting: false,
@@ -667,6 +732,9 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::delete))
             .on_action(cx.listener(Self::left))
             .on_action(cx.listener(Self::right))
+            .on_action(cx.listener(Self::up))
+            .on_action(cx.listener(Self::down))
+            .on_action(cx.listener(Self::newline))
             .on_action(cx.listener(Self::select_left))
             .on_action(cx.listener(Self::select_right))
             .on_action(cx.listener(Self::select_all))
@@ -699,6 +767,9 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("delete", Delete, None),
         KeyBinding::new("left", Left, None),
         KeyBinding::new("right", Right, None),
+        KeyBinding::new("up", Up, None),
+        KeyBinding::new("down", Down, None),
+        KeyBinding::new("enter", Newline, None),
         KeyBinding::new("shift-left", SelectLeft, None),
         KeyBinding::new("shift-right", SelectRight, None),
         KeyBinding::new(
@@ -742,3 +813,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-cmd-space", ShowCharacterPalette, None),
     ]);
 }
+
+#[cfg(test)]
+mod tests;
