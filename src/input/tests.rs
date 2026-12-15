@@ -1,4 +1,4 @@
-use gpui::{Modifiers, TestAppContext, VisualTestContext, point};
+use gpui::{Modifiers, ScrollDelta, TestAppContext, VisualTestContext, point};
 
 use super::*;
 
@@ -290,4 +290,160 @@ fn clicking_blank_space_in_the_note_moves_the_caret(cx: &mut TestAppContext) {
     check(&input, cx, "ab|", (2, 0));
     cx.simulate_click(point(px(3.), px(30.)), Modifiers::default());
     check(&input, cx, "|ab", (0, 0));
+}
+
+#[cfg(target_os = "macos")]
+const REDO: &str = "cmd-shift-z";
+#[cfg(not(target_os = "macos"))]
+const REDO: &str = "ctrl-y";
+
+/// Presses `key` with the platform's main modifier, e.g. `z` as `cmd-z`.
+fn press(cx: &mut VisualTestContext, key: &str) {
+    let modifier = if cfg!(target_os = "macos") {
+        "cmd"
+    } else {
+        "ctrl"
+    };
+    cx.simulate_keystrokes(&format!("{modifier}-{key}"));
+}
+
+#[gpui::test]
+fn undo_and_redo_step_by_word_newline_and_deletion(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 20.);
+    cx.simulate_input("one two");
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("abc");
+    cx.simulate_keystrokes("backspace backspace");
+    let steps = [
+        ("one two\na|", (1, 1)),
+        ("one two\nabc|", (3, 1)),
+        ("one two\n|", (0, 1)),
+        ("one two|", (7, 0)),
+        ("one |", (4, 0)),
+        ("|", (0, 0)),
+    ];
+    for (text, position) in steps {
+        check(&input, cx, text, position);
+        press(cx, "z");
+    }
+    check(&input, cx, "|", (0, 0));
+    for (text, position) in steps.into_iter().rev() {
+        check(&input, cx, text, position);
+        cx.simulate_keystrokes(REDO);
+    }
+
+    press(cx, "z");
+    cx.simulate_input("X");
+    cx.simulate_keystrokes(REDO);
+    check(&input, cx, "one two\nabcX|", (4, 1));
+}
+
+#[gpui::test]
+fn moving_the_caret_splits_undo_and_selection_is_restored(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 20.);
+    cx.simulate_input("ab");
+    cx.simulate_keystrokes("left right");
+    cx.simulate_input("cd");
+    cx.simulate_keystrokes("shift-left shift-left");
+    cx.simulate_input("X");
+    check(&input, cx, "abX|", (3, 0));
+    press(cx, "z");
+    check_selected(&input, cx, "cd");
+    press(cx, "z");
+    check(&input, cx, "ab|", (2, 0));
+}
+
+#[gpui::test]
+fn a_composition_is_one_undo_step(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 20.);
+    let compose = |cx: &mut VisualTestContext, marked: &[&str], committed: Option<&str>| {
+        input.update_in(cx, |input, window, cx| {
+            for text in marked {
+                input.replace_and_mark_text_in_range(None, text, None, window, cx);
+            }
+            if let Some(text) = committed {
+                input.replace_text_in_range(None, text, window, cx);
+            }
+        });
+    };
+    compose(cx, &["ㄓ", "ㄓㄨ"], Some("中"));
+    compose(cx, &["ㄨ", "ㄨㄣ"], Some("文"));
+    compose(cx, &["ㄅ", ""], None);
+    check(&input, cx, "中文|", (2, 0));
+    press(cx, "z");
+    check(&input, cx, "中|", (1, 0));
+    press(cx, "z");
+    check(&input, cx, "|", (0, 0));
+    cx.simulate_keystrokes(REDO);
+    cx.simulate_keystrokes(REDO);
+    check(&input, cx, "中文|", (2, 0));
+}
+
+#[gpui::test]
+fn clipboard_keeps_line_breaks(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 20.);
+    cx.write_to_clipboard(ClipboardItem::new_string("a\r\nb\rc\nd".into()));
+    press(cx, "v");
+    check(&input, cx, "a\nb\nc\nd|", (1, 3));
+    press(cx, "a");
+    press(cx, "x");
+    check(&input, cx, "|", (0, 0));
+    press(cx, "v");
+    press(cx, "v");
+    check(&input, cx, "a\nb\nc\nda\nb\nc\nd|", (1, 6));
+    press(cx, "z");
+    check(&input, cx, "a\nb\nc\nd|", (1, 3));
+}
+
+/// The caret's row within the visible area.
+fn visible_row(input: &Entity<TextInput>, cx: &mut VisualTestContext) -> f32 {
+    cx.run_until_parked();
+    input.read_with(cx, |input, _| {
+        let position = input
+            .current_layout()
+            .unwrap()
+            .caret_position(input.caret());
+        (position.y - input.scroll_top) / px(LINE)
+    })
+}
+
+#[gpui::test]
+fn long_notes_scroll_with_the_caret_and_the_wheel(cx: &mut TestAppContext) {
+    // The host shows 10 rows.
+    let (input, cx) = open(cx, 4.);
+    for _ in 0..19 {
+        cx.simulate_input("x");
+        cx.simulate_keystrokes("enter");
+    }
+    assert_eq!(visible_row(&input, cx), 9.);
+
+    let scroll = |cx: &mut VisualTestContext, lines: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(20.), px(20.)),
+            delta: ScrollDelta::Lines(point(0., lines)),
+            ..Default::default()
+        });
+    };
+    scroll(cx, 4.);
+    assert_eq!(visible_row(&input, cx), 13.);
+    scroll(cx, 100.);
+    assert_eq!(visible_row(&input, cx), 19.);
+    scroll(cx, -1.);
+    assert_eq!(visible_row(&input, cx), 18.);
+
+    // Clicks land on the scrolled rows, and typing brings the caret back.
+    let target = at(&input, cx, 0., 3.);
+    cx.simulate_click(target, Modifiers::default());
+    assert_eq!(visible_row(&input, cx), 2.);
+    scroll(cx, -100.);
+    assert_eq!(visible_row(&input, cx), -7.);
+    cx.simulate_input("y");
+    assert_eq!(visible_row(&input, cx), 0.);
+
+    press(cx, "a");
+    cx.run_until_parked();
+    assert_eq!(visible_row(&input, cx), 16.);
+    cx.simulate_keystrokes("backspace");
+    check(&input, cx, "|", (0, 0));
+    assert_eq!(visible_row(&input, cx), 0.);
 }
