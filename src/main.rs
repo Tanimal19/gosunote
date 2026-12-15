@@ -1,0 +1,172 @@
+mod input;
+
+use global_hotkey::{
+    GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState,
+    hotkey::{Code, HotKey, Modifiers},
+};
+use gpui::{
+    App, AppContext, Bounds, Context, Entity, Focusable, KeyBinding, MouseButton, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, actions,
+    div, hsla, prelude::*, px, size,
+};
+use gpui_platform::application;
+use input::TextInput;
+
+actions!(gosunote, [Quit]);
+
+#[cfg(target_os = "macos")]
+const HOTKEY_MODS: Modifiers = Modifiers::META.union(Modifiers::SHIFT);
+#[cfg(not(target_os = "macos"))]
+const HOTKEY_MODS: Modifiers = Modifiers::CONTROL.union(Modifiers::SHIFT);
+
+struct Note {
+    input: Entity<TextInput>,
+    transparent: bool,
+}
+
+impl Note {
+    fn toggle_visible(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.is_window_active() {
+            set_visible(window, cx, false);
+        } else {
+            set_visible(window, cx, true);
+            window.activate_window();
+            window.focus(&self.input.focus_handle(cx), cx);
+        }
+    }
+
+    fn toggle_transparent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.transparent = !self.transparent;
+        window.set_background_appearance(background(self.transparent));
+        cx.notify();
+    }
+}
+
+impl Render for Note {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let (background, text) = if self.transparent {
+            (hsla(0., 0., 0., 0.5), hsla(0., 0., 1., 1.))
+        } else {
+            (hsla(48. / 360., 1., 0.97, 1.), hsla(0., 0.03, 0.06, 1.))
+        };
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(background)
+            .text_color(text)
+            .child(
+                div()
+                    .h(px(20.))
+                    .w_full()
+                    .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()),
+            )
+            .child(div().px(px(12.)).child(self.input.clone()))
+    }
+}
+
+fn background(transparent: bool) -> WindowBackgroundAppearance {
+    if transparent {
+        WindowBackgroundAppearance::Transparent
+    } else {
+        WindowBackgroundAppearance::Opaque
+    }
+}
+
+#[cfg(not(windows))]
+fn set_visible(_window: &mut Window, cx: &mut App, visible: bool) {
+    if visible {
+        cx.activate(true);
+    } else {
+        cx.hide();
+    }
+}
+
+// gpui's Windows platform leaves `App::hide` unimplemented, so toggle the HWND directly.
+#[cfg(windows)]
+fn set_visible(window: &mut Window, _cx: &mut App, visible: bool) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows::Win32::{
+        Foundation::HWND,
+        UI::WindowsAndMessaging::{SW_HIDE, SW_SHOW, ShowWindow},
+    };
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    if let RawWindowHandle::Win32(handle) = handle.as_raw() {
+        let cmd = if visible { SW_SHOW } else { SW_HIDE };
+        unsafe {
+            let _ = ShowWindow(HWND(handle.hwnd.get() as _), cmd);
+        }
+    }
+}
+
+fn listen_hotkeys(window: WindowHandle<Note>, cx: &mut App) -> anyhow::Result<()> {
+    let manager = GlobalHotKeyManager::new()?;
+    let toggle_visible = HotKey::new(Some(HOTKEY_MODS), Code::Space);
+    let toggle_transparent = HotKey::new(Some(HOTKEY_MODS), Code::KeyO);
+    manager.register_all(&[toggle_visible, toggle_transparent])?;
+
+    let (tx, rx) = async_channel::unbounded();
+    GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+        if event.state() == HotKeyState::Pressed {
+            let _ = tx.send_blocking(event.id());
+        }
+    }));
+
+    cx.spawn(async move |cx| {
+        let _manager = manager;
+        while let Ok(id) = rx.recv().await {
+            let _ = window.update(cx, |note, window, cx| {
+                if id == toggle_visible.id() {
+                    note.toggle_visible(window, cx);
+                } else if id == toggle_transparent.id() {
+                    note.toggle_transparent(window, cx);
+                }
+            });
+        }
+    })
+    .detach();
+    Ok(())
+}
+
+fn main() {
+    application().run(|cx: &mut App| {
+        input::bind_keys(cx);
+        cx.on_action(|_: &Quit, cx| cx.quit());
+        cx.bind_keys([KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-q"
+            } else {
+                "ctrl-q"
+            },
+            Quit,
+            None,
+        )]);
+
+        let bounds = Bounds::centered(None, size(px(320.), px(400.)), cx);
+        let opening = cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: None,
+                kind: WindowKind::PopUp,
+                window_background: background(true),
+                ..Default::default()
+            },
+            |window, cx| {
+                let input = cx.new(TextInput::new);
+                window.focus(&input.focus_handle(cx), cx);
+                cx.new(|_| Note {
+                    input,
+                    transparent: true,
+                })
+            },
+        );
+        cx.spawn(async move |cx| {
+            let window = opening.await?;
+            cx.update(|cx| listen_hotkeys(window, cx))
+        })
+        .detach_and_log_err(cx);
+        cx.activate(true);
+    });
+}
