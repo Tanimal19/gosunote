@@ -1,25 +1,36 @@
 # 👻 Gosunote
 
-> A lightweight, floating desktop notepad for developers — always on top, Markdown-powered, and mouse-free.
+> A tiny floating notepad that stays on top of your other windows.
 
-Gosunote (from *ゴースト / gosuto*, Japanese for "ghost") is a minimal sticky note app for developers who want to jot down quick thoughts, code snippets, or todos **without breaking their flow**.
+Gosunote (from *ゴースト / gosuto*, Japanese for "ghost") is a minimal sticky note for jotting down quick thoughts, snippets, or todos without leaving what you are doing. It is written in Rust with [egui](https://github.com/emilk/egui).
 
-- 🧼 Clean interface, Markdown support
-- ⌨️ Fully keyboard-operable
-- 🖼️ Transparent window
-- 📌 Always stays on top
-- ⚡ Blazingly fast startup with Tauri + Svelte
-- 💾 Local storage (no cloud, no login)
+## Features
 
----
+- Plain-text editor (Chinese / Japanese text supported via system fonts)
+- Global hotkey: **Ctrl+Shift+G** shows or hides the note from anywhere
+- Transparent, frameless window
+- Always on top
+- Auto-save (also **Ctrl+S**)
 
-## ✨ Features
+## Build
 
-- [x] **Markdown Editor** with live preview
-- [x] **Code highlighting** using `highlight.js`
-- [x] **Multi-note management**
-- [x] **Global hotkeys** for note switching
-- [x] **Always on top** and **transparent background**
-- [x] **Auto-save** to local .md
-- [ ] (optional) **Theme switching** (dark / light)
-- [ ] (optional) **Draggable note sorting**
+```sh
+cargo run --release
+```
+
+## Where the note is saved
+
+| OS | Path |
+|---|---|
+| Windows | `%APPDATA%\gosunote\note.txt` |
+| macOS | `~/Library/Application Support/gosunote/note.txt` |
+| Linux | `~/.local/share/gosunote/note.txt` |
+
+## Usage
+
+- Drag the top bar to move the window.
+- Drag the bottom-right corner to resize.
+
+## License
+
+MIT
