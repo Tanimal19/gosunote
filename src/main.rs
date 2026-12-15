@@ -7,9 +7,9 @@ use global_hotkey::{
     hotkey::{Code, HotKey, Modifiers},
 };
 use gpui::{
-    App, AppContext, Bounds, Context, Entity, Focusable, KeyBinding, MouseButton, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, actions,
-    div, hsla, prelude::*, px, size,
+    App, AppContext, Bounds, Context, Entity, Focusable, KeyBinding, MouseButton, Pixels, QuitMode,
+    TitlebarOptions, Window, WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind,
+    WindowOptions, actions, div, hsla, point, prelude::*, px, size,
 };
 use gpui_platform::application;
 use input::TextInput;
@@ -20,6 +20,13 @@ actions!(gosunote, [Quit]);
 const HOTKEY_MODS: Modifiers = Modifiers::META.union(Modifiers::SHIFT);
 #[cfg(not(target_os = "macos"))]
 const HOTKEY_MODS: Modifiers = Modifiers::CONTROL.union(Modifiers::SHIFT);
+
+// Tall enough for the native close / minimize buttons, which only macOS shows.
+const TITLEBAR_HEIGHT: Pixels = if cfg!(target_os = "macos") {
+    px(28.)
+} else {
+    px(20.)
+};
 
 struct Note {
     input: Entity<TextInput>,
@@ -59,7 +66,8 @@ impl Render for Note {
             .text_color(text)
             .child(
                 div()
-                    .h(px(20.))
+                    .flex_none()
+                    .h(TITLEBAR_HEIGHT)
                     .w_full()
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()),
             )
@@ -81,6 +89,36 @@ fn set_visible(_window: &mut Window, cx: &mut App, visible: bool) {
         cx.activate(true);
     } else {
         cx.hide();
+    }
+}
+
+/// Makes the yellow button hide the app, like the global hotkey, instead of moving the note to the
+/// Dock.
+#[cfg(target_os = "macos")]
+fn hide_on_minimize(window: &Window) {
+    use objc2::{MainThreadMarker, sel};
+    use objc2_app_kit::{NSApplication, NSView, NSWindowButton};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    let (RawWindowHandle::AppKit(handle), Some(main_thread)) =
+        (handle.as_raw(), MainThreadMarker::new())
+    else {
+        return;
+    };
+    // SAFETY: the handle holds the window's live NSView, and this is the main thread.
+    let view = unsafe { handle.ns_view.cast::<NSView>().as_ref() };
+    let button = view
+        .window()
+        .and_then(|window| window.standardWindowButton(NSWindowButton::MiniaturizeButton));
+    if let Some(button) = button {
+        // SAFETY: `hide:` is an NSApplication action, and the shared application is never freed.
+        unsafe {
+            button.setTarget(Some(&NSApplication::sharedApplication(main_thread)));
+            button.setAction(Some(sel!(hide:)));
+        }
     }
 }
 
@@ -135,6 +173,7 @@ fn listen_hotkeys(window: WindowHandle<Note>, cx: &mut App) -> anyhow::Result<()
 fn main() {
     application().run(|cx: &mut App| {
         input::bind_keys(cx);
+        cx.set_quit_mode(QuitMode::LastWindowClosed);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.bind_keys([KeyBinding::new(
             if cfg!(target_os = "macos") {
@@ -150,7 +189,13 @@ fn main() {
         let opening = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: None,
+                titlebar: Some(TitlebarOptions {
+                    title: None,
+                    appears_transparent: true,
+                    traffic_light_position: Some(point(px(9.), px(7.))),
+                }),
+                app_owns_titlebar_drag: true,
+                window_min_size: Some(size(px(160.), px(120.))),
                 kind: WindowKind::PopUp,
                 window_background: background(true),
                 ..Default::default()
@@ -158,6 +203,8 @@ fn main() {
             |window, cx| {
                 let input = cx.new(TextInput::new);
                 window.focus(&input.focus_handle(cx), cx);
+                #[cfg(target_os = "macos")]
+                hide_on_minimize(window);
                 cx.new(|_| Note {
                     input,
                     transparent: true,
