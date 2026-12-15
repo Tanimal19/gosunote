@@ -2,7 +2,7 @@
 use std::ops::Range;
 
 use gpui::{
-    App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, ElementId,
+    App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, DispatchPhase, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable, GlobalElementId,
     KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad,
     Pixels, Point, SharedString, Style, TextRun, TextStyle, UTF16Selection, UnderlineStyle, Window,
@@ -24,6 +24,8 @@ actions!(
         Newline,
         SelectLeft,
         SelectRight,
+        SelectUp,
+        SelectDown,
         SelectAll,
         Home,
         End,
@@ -68,18 +70,32 @@ impl TextInput {
     }
 
     fn up(&mut self, _: &Up, window: &mut Window, cx: &mut Context<Self>) {
-        self.move_vertically(-1, window, cx);
+        self.move_vertically(-1, false, window, cx);
     }
 
     fn down(&mut self, _: &Down, window: &mut Window, cx: &mut Context<Self>) {
-        self.move_vertically(1, window, cx);
+        self.move_vertically(1, false, window, cx);
     }
 
-    fn move_vertically(&mut self, rows: isize, window: &Window, cx: &mut Context<Self>) {
+    fn select_up(&mut self, _: &SelectUp, window: &mut Window, cx: &mut Context<Self>) {
+        self.move_vertically(-1, true, window, cx);
+    }
+
+    fn select_down(&mut self, _: &SelectDown, window: &mut Window, cx: &mut Context<Self>) {
+        self.move_vertically(1, true, window, cx);
+    }
+
+    fn move_vertically(
+        &mut self,
+        rows: isize,
+        extend_selection: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(layout) = self.current_layout() else {
             return;
         };
-        let from = if self.selected_range.is_empty() {
+        let from = if extend_selection || self.selected_range.is_empty() {
             self.caret()
         } else {
             Caret {
@@ -97,14 +113,17 @@ impl TextInput {
             .checked_add_signed(rows)
             .filter(|row_ix| *row_ix < layout.row_count())
             .map(|row_ix| layout.caret_in_row(row_ix, goal_x));
-        match target {
-            Some(caret) => {
-                self.move_to_caret(caret, window, cx);
-                self.goal_x = Some(goal_x);
-            }
-            None if rows < 0 => self.move_to(0, window, cx),
-            None => self.move_to(self.content.len(), window, cx),
+        let caret = target.unwrap_or(Caret {
+            offset: if rows < 0 { 0 } else { self.content.len() },
+            at_row_end: false,
+        });
+        if extend_selection {
+            self.select_to(caret.offset, window, cx);
+            self.at_row_end = caret.at_row_end;
+        } else {
+            self.move_to_caret(caret, window, cx);
         }
+        self.goal_x = target.map(|_| goal_x);
     }
 
     fn newline(&mut self, _: &Newline, window: &mut Window, cx: &mut Context<Self>) {
@@ -194,7 +213,7 @@ impl TextInput {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.is_selecting {
+        if self.is_selecting && event.dragging() {
             self.select_to(
                 self.caret_for_mouse_position(event.position).offset,
                 window,
@@ -702,6 +721,13 @@ impl Element for TextElement {
             ElementInputHandler::new(bounds, self.input.clone()),
             cx,
         );
+        // Listen on the window, not the element, so a drag keeps selecting outside the note.
+        let input = self.input.clone();
+        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+            if phase == DispatchPhase::Bubble {
+                input.update(cx, |input, cx| input.on_mouse_move(event, window, cx));
+            }
+        });
         for selection in prepaint.selection.drain(..) {
             window.paint_quad(selection)
         }
@@ -737,6 +763,8 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::newline))
             .on_action(cx.listener(Self::select_left))
             .on_action(cx.listener(Self::select_right))
+            .on_action(cx.listener(Self::select_up))
+            .on_action(cx.listener(Self::select_down))
             .on_action(cx.listener(Self::select_all))
             .on_action(cx.listener(Self::home))
             .on_action(cx.listener(Self::end))
@@ -747,8 +775,8 @@ impl Render for TextInput {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
-            .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .w_full()
+            .size_full()
+            .px(px(12.))
             .line_height(px(24.))
             .text_size(px(16.))
             .child(TextElement { input: cx.entity() })
@@ -772,6 +800,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("enter", Newline, None),
         KeyBinding::new("shift-left", SelectLeft, None),
         KeyBinding::new("shift-right", SelectRight, None),
+        KeyBinding::new("shift-up", SelectUp, None),
+        KeyBinding::new("shift-down", SelectDown, None),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-a"

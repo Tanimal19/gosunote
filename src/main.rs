@@ -62,7 +62,7 @@ impl Render for Note {
                     .w_full()
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()),
             )
-            .child(div().px(px(12.)).child(self.input.clone()))
+            .child(div().flex_1().child(self.input.clone()))
     }
 }
 

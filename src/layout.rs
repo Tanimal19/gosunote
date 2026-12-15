@@ -115,7 +115,16 @@ impl TextLayout {
     pub fn caret_in_row(&self, row_ix: usize, x: Pixels) -> Caret {
         let row = &self.rows[row_ix];
         let line = &self.lines[row.line_ix].unwrapped_layout;
-        let offset = row.line_start + line.closest_index_for_x(x.max(px(0.)) + row.x);
+        let x = x.max(px(0.)) + row.x;
+        let mut index = line.closest_index_for_x(x);
+        // gpui resolves every x past the start of a line's last glyph to the end of the line.
+        if index == line.len
+            && let Some(glyph) = line.runs.last().and_then(|run| run.glyphs.last())
+            && x < (glyph.position.x + line.width) / 2.
+        {
+            index = glyph.index;
+        }
+        let offset = row.line_start + index;
         let offset = offset.clamp(row.range.start, row.range.end);
         Caret {
             offset,
