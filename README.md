@@ -1,25 +1,37 @@
 # 👻 Gosunote
 
-> A lightweight, floating desktop notepad for developers — always on top, Markdown-powered, and mouse-free.
+> A lightweight, floating desktop notepad for developers — always on top, see-through, and mouse-free.
 
-Gosunote (from *ゴースト / gosuto*, Japanese for "ghost") is a minimal sticky note app for developers who want to jot down quick thoughts, code snippets, or todos **without breaking their flow**.
+Gosunote (from *ゴースト / gosuto*, Japanese for "ghost") is a minimal sticky note app for developers who want to jot down quick thoughts **without breaking their flow**.
 
-- 🧼 Clean interface, Markdown support
-- ⌨️ Fully keyboard-operable
-- 🖼️ Transparent window
-- 📌 Always stays on top
-- ⚡ Blazingly fast startup with Tauri + Svelte
-- 💾 Local storage (no cloud, no login)
+It is being rewritten in pure Rust with [GPUI](https://gpui.rs): native rendering, no webview. Targets macOS and Windows.
 
 ---
 
 ## ✨ Features
 
-- [x] **Markdown Editor** with live preview
-- [x] **Code highlighting** using `highlight.js`
-- [x] **Multi-note management**
-- [x] **Global hotkeys** for note switching
-- [x] **Always on top** and **transparent background**
-- [x] **Auto-save** to local .md
-- [ ] (optional) **Theme switching** (dark / light)
-- [ ] (optional) **Draggable note sorting**
+- [x] **Always on top**, borderless window
+- [x] **Transparent background** (50% black, opaque white text), switchable to a solid background
+- [x] **Global hotkeys** to show / hide the note and toggle transparency
+- [ ] **Multi-line text editor** with IME support (currently a single-line prototype)
+- [ ] **Basic Markdown**: headings, bold / italic, bullet and numbered lists
+  - Markers are hidden, except on the line being edited
+- [ ] **Auto-save** to a local `.md` file (no cloud, no login)
+
+Not planned for the first version: multi-note management, checklists, code highlighting.
+
+## ⌨️ Hotkeys
+
+| Action | macOS | Windows |
+|---|---|---|
+| Show / hide (global) | `Cmd+Shift+Space` | `Ctrl+Shift+Space` |
+| Transparent / solid (global) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
+| Quit | `Cmd+Q` | `Ctrl+Q` |
+
+## 🛠️ Development
+
+Requires the latest stable [Rust](https://rustup.rs), plus Xcode Command Line Tools on macOS or MSVC Build Tools on Windows.
+
+```sh
+cargo run
+```
