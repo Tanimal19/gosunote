@@ -1,4 +1,5 @@
 mod input;
+mod layout;
 
 use global_hotkey::{
     GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState,
