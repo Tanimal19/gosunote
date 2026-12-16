@@ -13,6 +13,7 @@ mod autosave;
 mod history;
 mod input;
 mod layout;
+mod markdown;
 mod note_list;
 mod notes;
 
