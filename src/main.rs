@@ -177,11 +177,13 @@ impl Note {
 
 impl Render for Note {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (background, text) = if self.transparent {
-            (hsla(0., 0., 0., self.opacity.alpha()), hsla(0., 0., 1., 1.))
+        let alpha = if self.transparent {
+            self.opacity.alpha()
         } else {
-            (hsla(48. / 360., 1., 0.97, 1.), hsla(0., 0.03, 0.06, 1.))
+            1.
         };
+        let background = hsla(54. / 360., 0.98, 0.8, alpha);
+        let text = hsla(0., 0., 0., 1.);
         div()
             .on_action(cx.listener(Self::new_note))
             .on_action(cx.listener(Self::toggle_list))

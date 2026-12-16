@@ -11,7 +11,7 @@ It is being rewritten in pure Rust with [GPUI](https://gpui.rs): native renderin
 ## ✨ Features
 
 - [x] **Always on top**, borderless window
-- [x] **Transparent background** (black with adjustable opacity, 50% by default; opaque white text), switchable to a solid background
+- [x] **Transparent background** (sticky-note yellow with adjustable opacity, 50% by default; opaque black text), switchable to a solid background
 - [x] **Global hotkeys** to show / hide the note and toggle transparency
 - [x] **Multi-line text editor** with IME support, undo / redo and scrolling
 - [x] **Basic Markdown**: headings, bold, bullet and numbered lists
