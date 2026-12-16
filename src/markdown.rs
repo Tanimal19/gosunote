@@ -1,5 +1,5 @@
 //! Splits a line into the Markdown this app renders: headings, bullets and bold.
-//! Numbered lists look the same as their source, so they need no parsing.
+//! Numbered lists look the same as their source, so `parse` leaves them as text.
 use std::ops::Range;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -76,6 +76,34 @@ fn bullet(line: &str) -> Option<Range<usize>> {
         .iter()
         .any(|marker| text.starts_with(marker))
         .then_some(start..start + 2)
+}
+
+pub struct ListPrefix {
+    /// Length of the indentation and marker, such as `  - ` or `1. `.
+    pub len: usize,
+    /// What the next item starts with.
+    pub next: String,
+}
+
+pub fn list_prefix(line: &str) -> Option<ListPrefix> {
+    if let Some(bullet) = bullet(line) {
+        return Some(ListPrefix {
+            len: bullet.end,
+            next: line[..bullet.end].to_owned(),
+        });
+    }
+    let text = line.trim_start_matches([' ', '\t']);
+    let indent = &line[..line.len() - text.len()];
+    let after_number = text.trim_start_matches(|c: char| c.is_ascii_digit());
+    let digits = &text[..text.len() - after_number.len()];
+    let marker = [". ", ") "]
+        .into_iter()
+        .find(|marker| after_number.starts_with(marker))?;
+    let next_number = digits.parse::<u32>().ok()?.checked_add(1)?;
+    Some(ListPrefix {
+        len: indent.len() + digits.len() + marker.len(),
+        next: format!("{indent}{next_number}{marker}"),
+    })
 }
 
 struct Marker {

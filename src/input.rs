@@ -150,7 +150,24 @@ impl TextInput {
     }
 
     fn newline(&mut self, _: &Newline, window: &mut Window, cx: &mut Context<Self>) {
-        self.replace_text_in_range(None, "\n", window, cx);
+        let start = self.selected_range.start;
+        let line_start = self.content[..start].rfind('\n').map_or(0, |ix| ix + 1);
+        let line = self.content[line_start..].split('\n').next().unwrap_or("");
+        let prefix = markdown::list_prefix(line).filter(|prefix| start >= line_start + prefix.len);
+        let Some(prefix) = prefix else {
+            self.replace_text_in_range(None, "\n", window, cx);
+            return;
+        };
+        if self.selected_range.is_empty() && line[prefix.len..].trim().is_empty() {
+            // Enter on an empty item ends the list.
+            let range = line_start..line_start + line.len();
+            self.history.end_group();
+            self.record_edit(&range, "");
+            self.history.end_group();
+            self.replace(range, "", window, cx);
+        } else {
+            self.replace_text_in_range(None, &format!("\n{}", prefix.next), window, cx);
+        }
     }
 
     fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {

@@ -459,7 +459,7 @@ fn markdown_markers_hide_except_on_the_caret_line(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.simulate_input("- a **b** c");
     check_displayed(&input, cx, "Title\n- a **b** c");
-    cx.simulate_keystrokes("enter");
+    cx.simulate_keystrokes("enter enter");
     cx.simulate_input("1. __d__");
     check_displayed(&input, cx, "Title\n• a b c\n1. __d__");
     cx.simulate_keystrokes("up");
@@ -550,4 +550,45 @@ fn headings_are_taller_and_rows_below_stay_clickable(cx: &mut TestAppContext) {
     assert_eq!(click(cx, 1., 80.), "# abcdef\n**g".len());
     cx.simulate_keystrokes("down");
     assert_eq!(click(cx, 1.5, 60.), "# abcde".len());
+}
+
+#[gpui::test]
+fn enter_continues_a_list_and_ends_it_on_an_empty_item(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 40.);
+    cx.simulate_input("- a");
+    cx.simulate_keystrokes("enter");
+    check(&input, cx, "- a\n- |", (2, 1));
+    cx.simulate_input("b");
+    cx.simulate_keystrokes("left enter");
+    check(&input, cx, "- a\n- \n- |b", (2, 2));
+    press(cx, "z");
+    check(&input, cx, "- a\n- |b", (2, 1));
+    cx.simulate_keystrokes("end enter enter");
+    check(&input, cx, "- a\n- b\n|", (0, 2));
+    press(cx, "z");
+    check(&input, cx, "- a\n- b\n- |", (2, 2));
+}
+
+#[gpui::test]
+fn enter_keeps_the_list_style_and_counts_up(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 40.);
+    for (line, expected) in [
+        ("* a", "* a\n* |"),
+        ("  + a", "  + a\n  + |"),
+        ("9. a", "9. a\n10. |"),
+        ("  1) a", "  1) a\n  2) |"),
+        ("-a", "-a\n|"),
+        ("1.5", "1.5\n|"),
+    ] {
+        input.update(cx, |input, cx| input.set_text(line, cx));
+        cx.simulate_keystrokes("enter");
+        let column = expected.lines().last().unwrap().len() - 1;
+        check(&input, cx, expected, (column, 1));
+    }
+
+    // Before the marker, Enter only pushes the item down.
+    input.update(cx, |input, cx| input.set_text("- a", cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("home enter");
+    check(&input, cx, "\n|- a", (0, 1));
 }
