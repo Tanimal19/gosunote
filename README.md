@@ -1,32 +1,56 @@
-# 👻 Gosunote
+<p align="center">
+  <br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/icons/gosunote-logo-white.svg">
+    <img src="assets/icons/gosunote-logo.svg" width="433" alt="Gosunote">
+  </picture>
+  <br><br>
+  A lightweight, floating desktop notepad for developers.
+  <br>
+  Always on top, see-through, and mouse-free.
+  <br><br>
+  <a href="#hotkeys">Hotkeys&nbsp;&rsaquo;</a>
+  &nbsp;&nbsp;
+  <a href="#build-from-source">Build from source&nbsp;&rsaquo;</a>
+</p>
 
-> A lightweight, floating desktop notepad for developers — always on top, see-through, and mouse-free.
+<br>
 
-Gosunote (from *ゴースト / gosuto*, Japanese for "ghost") is a minimal sticky note app for developers who want to jot down quick thoughts **without breaking their flow**.
+## A ghost of a sticky note.
 
-It is being rewritten in pure Rust with [GPUI](https://gpui.rs): native rendering, no webview. Targets macOS and Windows.
+Gosunote (from *ゴースト / gosuto*, Japanese for "ghost") is a minimal sticky
+note app for developers who want to jot down quick thoughts without breaking
+their flow. It floats above your other windows, and a hotkey shows or hides it
+from anywhere.
 
----
+The yellow background is see-through, the black text is not. Make it more or
+less opaque, or switch to a solid background.
 
-## ✨ Features
+<br>
 
-- [x] **Always on top**, borderless window
-- [x] **Transparent background** (sticky-note yellow with adjustable opacity, 50% by default; opaque black text), switchable to a solid background
-- [x] **Global hotkeys** to show / hide the note and toggle transparency
-- [x] **Multi-line text editor** with IME support, undo / redo and scrolling
-- [x] **Basic Markdown**: headings, bold, bullet and numbered lists
-  - Markers are hidden, except on the line being edited
-- [x] **Multiple notes** with a filterable list
-- [x] **Auto-save** to local `.md` files, one per note (no cloud, no login)
-  - macOS: `~/Library/Application Support/gosunote/`
-  - Windows: `%APPDATA%\gosunote\`
+## Markdown, without the markers.
 
-Not planned for the first version: checklists, code highlighting.
+Headings, bold, and bullet and numbered lists are styled as you type. The
+markers are hidden, except on the line you are editing.
 
-## ⌨️ Hotkeys
+<br>
+
+## Your notes are just files.
+
+Gosunote saves what you write as you write it, one `.md` file per note. The
+note list finds a note by typing part of its title. No cloud, no login.
+
+| | |
+|:--|:--|
+| **macOS** | `~/Library/Application Support/gosunote/` |
+| **Windows** | `%APPDATA%\gosunote\` |
+
+<br>
+
+## Hotkeys
 
 | Action | macOS | Windows |
-|---|---|---|
+|:--|:--|:--|
 | Show / hide (global) | `Cmd+Shift+Space` | `Ctrl+Shift+Space` |
 | Transparent / solid (global) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
 | More / less opaque background, in transparent mode | `Cmd+Shift+↑` / `Cmd+Shift+↓` | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` |
@@ -37,10 +61,41 @@ Not planned for the first version: checklists, code highlighting.
 | Redo | `Cmd+Shift+Z` | `Ctrl+Y` |
 | Quit | `Cmd+Q` | `Ctrl+Q` |
 
-## 🛠️ Development
+<br>
 
-Requires the latest stable [Rust](https://rustup.rs), plus Xcode Command Line Tools on macOS or MSVC Build Tools on Windows.
+## Tech Specs
+
+| | |
+|:--|:--|
+| **Platforms** | macOS and Windows |
+| **Built with** | Rust and [GPUI](https://gpui.rs): native rendering, no webview |
+| **Editor** | Multi-line, with IME support, undo / redo and scrolling |
+| **Not planned for the first version** | Checklists, code highlighting |
+
+<br>
+
+## Build from source
 
 ```sh
+git clone https://github.com/Tanimal19/gosunote.git
+cd gosunote
 cargo run
 ```
+
+Requires the latest stable [Rust](https://rustup.rs), plus Xcode Command Line
+Tools on macOS or MSVC Build Tools on Windows.
+
+To build `target/release/Gosunote.app` on macOS, signed ad hoc for your own Mac:
+
+```sh
+scripts/bundle-macos.sh
+```
+
+<br>
+<br>
+
+<p align="center">
+  <img src="assets/icons/gosunote-app-icon.svg" width="64" height="64" alt="">
+  <br>
+  <sub>Designed and built by <a href="https://github.com/Tanimal19">Bob Cheng</a>.</sub>
+</p>
