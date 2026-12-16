@@ -283,7 +283,8 @@ fn clicking_blank_space_in_the_note_moves_the_caret(cx: &mut TestAppContext) {
     let bottom = point(window_size.width / 2., window_size.height - px(5.));
     cx.simulate_click(bottom, Modifiers::default());
     check(&input, cx, "ab|", (2, 0));
-    cx.simulate_click(point(px(3.), px(30.)), Modifiers::default());
+    let top_left = point(px(3.), crate::TITLEBAR_HEIGHT + px(2.));
+    cx.simulate_click(top_left, Modifiers::default());
     check(&input, cx, "|ab", (0, 0));
 }
 

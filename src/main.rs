@@ -26,9 +26,9 @@ use global_hotkey::{
     hotkey::{Code, HotKey, Modifiers},
 };
 use gpui::{
-    App, AppContext, Bounds, Context, Entity, Focusable, KeyBinding, MouseButton, Pixels, QuitMode,
-    TitlebarOptions, Window, WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind,
-    WindowOptions, actions, div, hsla, point, prelude::*, px, size,
+    App, AppContext, Bounds, Context, Entity, Focusable, Hsla, KeyBinding, MouseButton, Pixels,
+    QuitMode, TitlebarOptions, Window, WindowBackgroundAppearance, WindowBounds, WindowHandle,
+    WindowKind, WindowOptions, actions, div, hsla, point, prelude::*, px, size,
 };
 use gpui_platform::application;
 use input::TextInput;
@@ -53,10 +53,16 @@ const HOTKEY_MODS: Modifiers = Modifiers::CONTROL.union(Modifiers::SHIFT);
 
 // Tall enough for the native close / minimize buttons, which only macOS shows.
 const TITLEBAR_HEIGHT: Pixels = if cfg!(target_os = "macos") {
-    px(28.)
+    px(38.)
 } else {
     px(20.)
 };
+
+// The size of the native buttons on macOS 26.
+const MENU_ICON_SIZE: Pixels = px(14.);
+
+/// Between the titlebar icons and the window's edges.
+const TITLEBAR_MARGIN: Pixels = px(12.);
 
 struct Note {
     input: Entity<TextInput>,
@@ -197,10 +203,12 @@ impl Render for Note {
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
                     .child(
                         div()
-                            .px(px(12.))
-                            .text_size(px(14.))
+                            .h_full()
+                            .px(TITLEBAR_MARGIN)
+                            .flex()
+                            .items_center()
                             .cursor_pointer()
-                            .child("☰")
+                            .child(menu_icon(text))
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, window, cx| {
@@ -225,6 +233,16 @@ impl Render for Note {
                     .child(error)
             }))
     }
+}
+
+/// Drawn rather than typed as "☰", whose size depends on the font.
+fn menu_icon(color: Hsla) -> impl IntoElement {
+    div()
+        .size(MENU_ICON_SIZE)
+        .flex()
+        .flex_col()
+        .justify_between()
+        .children((0..3).map(|_| div().w_full().h(px(2.)).rounded_full().bg(color)))
 }
 
 fn background(transparent: bool) -> WindowBackgroundAppearance {
@@ -342,14 +360,14 @@ fn main() {
 
         let directory =
             notes::default_directory().expect("the user has no application data directory");
-        let bounds = Bounds::centered(None, size(px(320.), px(400.)), cx);
+        let bounds = Bounds::centered(None, size(px(400.), px(400.)), cx);
         let opening = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
                     title: None,
                     appears_transparent: true,
-                    traffic_light_position: Some(point(px(9.), px(7.))),
+                    traffic_light_position: Some(point(TITLEBAR_MARGIN, TITLEBAR_MARGIN)),
                 }),
                 app_owns_titlebar_drag: true,
                 window_min_size: Some(size(px(160.), px(120.))),
