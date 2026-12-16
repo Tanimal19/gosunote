@@ -1,15 +1,19 @@
 #!/bin/sh
-# Builds target/release/Gosunote.app for this Mac's architecture.
+# Builds target/release/Gosunote.app for this Mac's architecture, and
+# target/release/Gosunote-macos.zip to attach to a GitHub release.
 set -eu
 cd "$(dirname "$0")/.."
 
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
 app=target/release/Gosunote.app
+zip=target/release/Gosunote-macos.zip
 
 export MACOSX_DEPLOYMENT_TARGET=11.0
+# Keep this machine's home directory out of the published binary.
+export RUSTFLAGS="--remap-path-prefix=$HOME=~"
 cargo build --release --locked
 
-rm -rf "$app"
+rm -rf "$app" "$zip"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp target/release/gosunote "$app/Contents/MacOS/"
 cp assets/icons/icon.icns "$app/Contents/Resources/"
@@ -40,6 +44,7 @@ cat > "$app/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-# Ad-hoc: enough to run on this Mac, not to distribute without a Gatekeeper warning.
+# Ad-hoc: downloaded copies still need the user to get past a Gatekeeper warning.
 codesign --force --sign - "$app"
-echo "Built $app"
+ditto -c -k --keepParent "$app" "$zip"
+echo "Built $app and $zip"
