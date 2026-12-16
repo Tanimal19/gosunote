@@ -26,7 +26,7 @@ fn open(
 ) -> (Entity<TextInput>, &mut VisualTestContext) {
     cx.update(bind_keys);
     let (host, cx) = cx.add_window_view(|window, cx| {
-        let input = cx.new(TextInput::new);
+        let input = cx.new(|cx| TextInput::new("", cx));
         window.focus(&input.focus_handle(cx), cx);
         Host {
             input,

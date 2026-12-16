@@ -10,7 +10,7 @@ use gpui::{App, AppContext, Context, Entity, SharedString, Task};
 
 use crate::{
     input::{Edited, TextInput},
-    notes,
+    notes::{self, NoteEntry},
 };
 
 const SAVE_INTERVAL: Duration = Duration::from_millis(500);
@@ -35,6 +35,7 @@ impl Autosave {
         let path = notes::list(&directory)
             .into_iter()
             .next()
+            .map(|note| note.path)
             .unwrap_or_else(|| notes::new_path(&directory));
         let autosave = cx.new(|cx| {
             cx.subscribe(&input, |this: &mut Self, _, _: &Edited, cx| {
@@ -67,7 +68,20 @@ impl Autosave {
         autosave
     }
 
+    /// The notes on disk, including the latest edits to the current one.
+    pub fn list(&mut self, cx: &mut Context<Self>) -> Vec<NoteEntry> {
+        self.save_now(cx);
+        notes::list(&self.directory)
+    }
+
     /// Stays on the current note, with an error, if that cannot be saved first.
+    pub fn open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if path != self.file.path && self.save_now(cx) {
+            self.load(path, cx);
+        }
+    }
+
+    /// Like `open`, for a note without a file yet.
     pub fn open_new(&mut self, cx: &mut Context<Self>) {
         // Saving first creates the current file, so that the new path cannot collide with it.
         if self.save_now(cx) {

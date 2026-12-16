@@ -13,6 +13,7 @@ mod autosave;
 mod history;
 mod input;
 mod layout;
+mod note_list;
 mod notes;
 
 use std::path::PathBuf;
@@ -29,8 +30,9 @@ use gpui::{
 };
 use gpui_platform::application;
 use input::TextInput;
+use note_list::{NoteList, NoteListEvent};
 
-actions!(gosunote, [NewNote, Quit]);
+actions!(gosunote, [NewNote, ToggleNoteList, Quit]);
 
 #[cfg(target_os = "macos")]
 const HOTKEY_MODS: Modifiers = Modifiers::META.union(Modifiers::SHIFT);
@@ -47,25 +49,63 @@ const TITLEBAR_HEIGHT: Pixels = if cfg!(target_os = "macos") {
 struct Note {
     input: Entity<TextInput>,
     autosave: Entity<Autosave>,
+    /// Shown over the editor while open.
+    list: Option<Entity<NoteList>>,
     transparent: bool,
 }
 
 impl Note {
     fn new(directory: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(TextInput::new);
+        let input = cx.new(|cx| TextInput::new("寫點什麼…", cx));
         window.focus(&input.focus_handle(cx), cx);
         let autosave = Autosave::start(directory, input.clone(), cx);
         cx.observe(&autosave, |_, _, cx| cx.notify()).detach();
         Self {
             input,
             autosave,
+            list: None,
             transparent: true,
         }
     }
 
-    fn new_note(&mut self, _: &NewNote, _: &mut Window, cx: &mut Context<Self>) {
+    fn new_note(&mut self, _: &NewNote, window: &mut Window, cx: &mut Context<Self>) {
         self.autosave
             .update(cx, |autosave, cx| autosave.open_new(cx));
+        self.close_list(window, cx);
+    }
+
+    fn toggle_list(&mut self, _: &ToggleNoteList, window: &mut Window, cx: &mut Context<Self>) {
+        if self.list.is_some() {
+            self.close_list(window, cx);
+            return;
+        }
+        let entries = self.autosave.update(cx, |autosave, cx| autosave.list(cx));
+        let list = cx.new(|cx| NoteList::new(entries, cx));
+        cx.subscribe_in(&list, window, |this, _, event, window, cx| {
+            if let NoteListEvent::Open(path) = event {
+                this.autosave
+                    .update(cx, |autosave, cx| autosave.open(path.clone(), cx));
+            }
+            this.close_list(window, cx);
+        })
+        .detach();
+        self.list = Some(list);
+        self.focus(window, cx);
+        cx.notify();
+    }
+
+    fn close_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.list = None;
+        self.focus(window, cx);
+        cx.notify();
+    }
+
+    fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let focus_handle = match &self.list {
+            Some(list) => list.focus_handle(cx),
+            None => self.input.focus_handle(cx),
+        };
+        window.focus(&focus_handle, cx);
     }
 
     fn toggle_visible(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -74,7 +114,7 @@ impl Note {
         } else {
             set_visible(window, cx, true);
             window.activate_window();
-            window.focus(&self.input.focus_handle(cx), cx);
+            self.focus(window, cx);
         }
     }
 
@@ -94,6 +134,7 @@ impl Render for Note {
         };
         div()
             .on_action(cx.listener(Self::new_note))
+            .on_action(cx.listener(Self::toggle_list))
             .size_full()
             .flex()
             .flex_col()
@@ -104,9 +145,29 @@ impl Render for Note {
                     .flex_none()
                     .h(TITLEBAR_HEIGHT)
                     .w_full()
-                    .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()),
+                    .flex()
+                    .justify_end()
+                    .items_center()
+                    .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move())
+                    .child(
+                        div()
+                            .px(px(12.))
+                            .text_size(px(14.))
+                            .cursor_pointer()
+                            .child("☰")
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.toggle_list(&ToggleNoteList, window, cx);
+                                }),
+                            ),
+                    ),
             )
-            .child(div().flex_1().child(self.input.clone()))
+            .child(div().flex_1().min_h_0().map(|content| match &self.list {
+                Some(list) => content.child(list.clone()),
+                None => content.child(self.input.clone()),
+            }))
             .children(self.autosave.read(cx).error().map(|error| {
                 div()
                     .flex_none()
@@ -216,15 +277,17 @@ fn listen_hotkeys(window: WindowHandle<Note>, cx: &mut App) -> anyhow::Result<()
 }
 
 fn bind_keys(cx: &mut App) {
+    input::bind_keys(cx);
+    note_list::bind_keys(cx);
     cx.bind_keys([
         KeyBinding::new(shortcut!("n"), NewNote, None),
+        KeyBinding::new(shortcut!("p"), ToggleNoteList, None),
         KeyBinding::new(shortcut!("q"), Quit, None),
     ]);
 }
 
 fn main() {
     application().run(|cx: &mut App| {
-        input::bind_keys(cx);
         cx.set_quit_mode(QuitMode::LastWindowClosed);
         cx.on_action(|_: &Quit, cx| cx.quit());
         bind_keys(cx);

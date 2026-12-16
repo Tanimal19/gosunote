@@ -2,13 +2,12 @@ use gpui::{TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
 use super::*;
-use crate::{Note, input};
+use crate::Note;
 
 fn open<'a>(
     directory: &Path,
     cx: &'a mut TestAppContext,
 ) -> (Entity<Note>, &'a mut VisualTestContext) {
-    cx.update(input::bind_keys);
     cx.update(crate::bind_keys);
     let directory = directory.to_owned();
     cx.add_window_view(|window, cx| Note::new(directory, window, cx))
@@ -23,7 +22,7 @@ fn notes_directory(parent: &TempDir) -> PathBuf {
 fn saved(directory: &Path) -> Vec<String> {
     notes::list(directory)
         .iter()
-        .map(|path| fs::read_to_string(path).unwrap())
+        .map(|note| fs::read_to_string(&note.path).unwrap())
         .collect()
 }
 

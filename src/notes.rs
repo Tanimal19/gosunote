@@ -1,5 +1,6 @@
 use std::{
-    fs,
+    fs::{self, File},
+    io::{self, BufRead, BufReader, Read},
     path::{Path, PathBuf},
     time::SystemTime,
 };
@@ -20,8 +21,22 @@ pub fn new_path(directory: &Path) -> PathBuf {
     path
 }
 
+pub struct NoteEntry {
+    pub path: PathBuf,
+    pub title: String,
+    modified: SystemTime,
+}
+
+impl NoteEntry {
+    pub fn modified_label(&self) -> String {
+        jiff::Zoned::try_from(self.modified)
+            .map(|modified| modified.strftime("%m/%d %H:%M").to_string())
+            .unwrap_or_default()
+    }
+}
+
 /// The notes in `directory`, most recently modified first.
-pub fn list(directory: &Path) -> Vec<PathBuf> {
+pub fn list(directory: &Path) -> Vec<NoteEntry> {
     let mut notes: Vec<(SystemTime, PathBuf)> = fs::read_dir(directory)
         .into_iter()
         .flatten()
@@ -35,5 +50,35 @@ pub fn list(directory: &Path) -> Vec<PathBuf> {
         })
         .collect();
     notes.sort_by(|a, b| b.cmp(a));
-    notes.into_iter().map(|(_, path)| path).collect()
+    notes
+        .into_iter()
+        .map(|(modified, path)| NoteEntry {
+            title: title(&path),
+            path,
+            modified,
+        })
+        .collect()
+}
+
+/// The first line with text in it, or the file name if the note cannot be read.
+fn title(path: &Path) -> String {
+    const MAX_BYTES: u64 = 4096;
+    let first_line = || -> io::Result<Option<String>> {
+        for line in BufReader::new(File::open(path)?.take(MAX_BYTES)).split(b'\n') {
+            let line = String::from_utf8_lossy(&line?).trim().to_owned();
+            if !line.is_empty() {
+                return Ok(Some(line));
+            }
+        }
+        Ok(None)
+    };
+    match first_line() {
+        Ok(Some(line)) => line,
+        Ok(None) => "（空白筆記）".to_owned(),
+        Err(_) => path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into(),
+    }
 }

@@ -494,11 +494,11 @@ impl TextInput {
         cx.notify();
     }
 
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub fn new(placeholder: &'static str, cx: &mut Context<Self>) -> Self {
         Self {
             focus_handle: cx.focus_handle(),
             content: "".into(),
-            placeholder: "寫點什麼…".into(),
+            placeholder: placeholder.into(),
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
