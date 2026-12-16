@@ -53,7 +53,7 @@ fn picking_a_note_with_the_keyboard(cx: &mut TestAppContext) {
     let (note, cx) = open(directory.path(), &notes, cx);
     cx.simulate_input("x");
     cx.simulate_keystrokes(shortcut!("p"));
-    let all = ["apple", "banana", "（空白筆記）", "蘋果派"];
+    let all = ["apple", "banana", "(Empty note)", "蘋果派"];
     let all: Vec<_> = all.iter().map(|title| title.to_string()).collect();
     let mut selected_first = all.clone();
     // The pending "x" was typed at the end, so the title is unchanged.
@@ -61,7 +61,7 @@ fn picking_a_note_with_the_keyboard(cx: &mut TestAppContext) {
     assert_eq!(listed(&note, cx), Some(selected_first));
 
     cx.simulate_keystrokes("down down down down up");
-    assert_eq!(listed(&note, cx).unwrap()[2], ">（空白筆記）");
+    assert_eq!(listed(&note, cx).unwrap()[2], ">(Empty note)");
     cx.simulate_input("AN");
     assert_eq!(listed(&note, cx).unwrap(), [">banana"]);
     cx.simulate_keystrokes("enter");

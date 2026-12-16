@@ -57,7 +57,7 @@ struct Note {
 
 impl Note {
     fn new(directory: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| TextInput::new("寫點什麼…", cx));
+        let input = cx.new(|cx| TextInput::new("Write something…", cx));
         window.focus(&input.focus_handle(cx), cx);
         let autosave = Autosave::start(directory, input.clone(), cx);
         cx.observe(&autosave, |_, _, cx| cx.notify()).detach();

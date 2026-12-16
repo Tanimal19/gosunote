@@ -70,7 +70,7 @@ pub fn list(directory: &Path) -> Vec<NoteEntry> {
 pub fn move_to_trash(path: &Path) -> Result<(), String> {
     use objc2_foundation::{NSFileManager, NSURL};
 
-    let url = NSURL::from_file_path(path).ok_or("路徑無效")?;
+    let url = NSURL::from_file_path(path).ok_or("invalid path")?;
     NSFileManager::defaultManager()
         .trashItemAtURL_resultingItemURL_error(&url, None)
         .map_err(|error| error.localizedDescription().to_string())
@@ -101,7 +101,7 @@ fn title(path: &Path) -> String {
     };
     match first_line() {
         Ok(Some(line)) => line,
-        Ok(None) => "（空白筆記）".to_owned(),
+        Ok(None) => "(Empty note)".to_owned(),
         Err(_) => path
             .file_name()
             .unwrap_or_default()

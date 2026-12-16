@@ -33,7 +33,7 @@ impl EventEmitter<NoteListEvent> for NoteList {}
 
 impl NoteList {
     pub fn new(entries: Vec<NoteEntry>, cx: &mut Context<Self>) -> Self {
-        let filter = cx.new(|cx| TextInput::new("搜尋標題…", cx));
+        let filter = cx.new(|cx| TextInput::new("Search titles…", cx));
         cx.subscribe(&filter, |this: &mut Self, _, _: &Edited, cx| {
             this.select(0, cx);
         })
@@ -170,7 +170,7 @@ impl Render for NoteList {
                             div()
                                 .px(px(12.))
                                 .text_color(color.opacity(0.6))
-                                .child("沒有符合的筆記"),
+                                .child("No matching notes"),
                         )
                     }),
             )

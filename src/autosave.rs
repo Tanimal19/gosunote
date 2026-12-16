@@ -80,7 +80,7 @@ impl Autosave {
     /// Moves a note to the system trash. If it was the current one, opens the latest of the rest.
     pub fn delete(&mut self, path: &Path, cx: &mut Context<Self>) {
         if let Err(error) = notes::move_to_trash(path) {
-            self.error = Some(format!("刪除失敗：{error}").into());
+            self.error = Some(format!("Could not delete the note: {error}").into());
             cx.notify();
         } else if path == self.file.path {
             self.unsaved = false;
@@ -102,7 +102,10 @@ impl Autosave {
             Ok(text) => (text, None),
             Err(error) if error.kind() == io::ErrorKind::NotFound => (String::new(), None),
             Err(error) => {
-                let message = format!("無法讀取 {}，這次的內容不會儲存：{error}", path.display());
+                let message = format!(
+                    "Could not read {}, so changes will not be saved: {error}",
+                    path.display()
+                );
                 (String::new(), Some(message.into()))
             }
         };
@@ -143,7 +146,7 @@ impl Autosave {
                     Err(error) => {
                         // Retried on the next edit, or when quitting.
                         this.unsaved = true;
-                        this.error = Some(format!("儲存失敗：{error}").into());
+                        this.error = Some(format!("Could not save the note: {error}").into());
                     }
                 }
                 cx.notify();
@@ -161,7 +164,7 @@ impl Autosave {
         self.unsaved = result.is_err();
         if let Err(error) = result {
             eprintln!("failed to save {}: {error}", file.path.display());
-            self.error = Some(format!("儲存失敗：{error}").into());
+            self.error = Some(format!("Could not save the note: {error}").into());
             cx.notify();
         }
         !self.unsaved
