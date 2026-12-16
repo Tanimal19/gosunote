@@ -35,6 +35,12 @@ impl NoteEntry {
     }
 }
 
+/// The latest note in `directory`, or a path for a new one.
+pub fn latest_or_new(directory: &Path) -> PathBuf {
+    let latest = list(directory).into_iter().next();
+    latest.map_or_else(|| new_path(directory), |note| note.path)
+}
+
 /// The notes in `directory`, most recently modified first.
 pub fn list(directory: &Path) -> Vec<NoteEntry> {
     let mut notes: Vec<(SystemTime, PathBuf)> = fs::read_dir(directory)
@@ -58,6 +64,27 @@ pub fn list(directory: &Path) -> Vec<NoteEntry> {
             modified,
         })
         .collect()
+}
+
+#[cfg(all(target_os = "macos", not(test)))]
+pub fn move_to_trash(path: &Path) -> Result<(), String> {
+    use objc2_foundation::{NSFileManager, NSURL};
+
+    let url = NSURL::from_file_path(path).ok_or("路徑無效")?;
+    NSFileManager::defaultManager()
+        .trashItemAtURL_resultingItemURL_error(&url, None)
+        .map_err(|error| error.localizedDescription().to_string())
+}
+
+#[cfg(all(not(target_os = "macos"), not(test)))]
+pub fn move_to_trash(path: &Path) -> Result<(), String> {
+    trash::delete(path).map_err(|error| error.to_string())
+}
+
+/// Keeps tests out of the real trash.
+#[cfg(test)]
+pub fn move_to_trash(path: &Path) -> Result<(), String> {
+    fs::remove_file(path).map_err(|error| error.to_string())
 }
 
 /// The first line with text in it, or the file name if the note cannot be read.

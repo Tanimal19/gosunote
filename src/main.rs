@@ -81,12 +81,20 @@ impl Note {
         }
         let entries = self.autosave.update(cx, |autosave, cx| autosave.list(cx));
         let list = cx.new(|cx| NoteList::new(entries, cx));
-        cx.subscribe_in(&list, window, |this, _, event, window, cx| {
-            if let NoteListEvent::Open(path) = event {
+        cx.subscribe_in(&list, window, |this, list, event, window, cx| match event {
+            NoteListEvent::Open(path) => {
                 this.autosave
                     .update(cx, |autosave, cx| autosave.open(path.clone(), cx));
+                this.close_list(window, cx);
             }
-            this.close_list(window, cx);
+            NoteListEvent::Delete(path) => {
+                let entries = this.autosave.update(cx, |autosave, cx| {
+                    autosave.delete(path, cx);
+                    autosave.list(cx)
+                });
+                list.update(cx, |list, cx| list.set_entries(entries, cx));
+            }
+            NoteListEvent::Dismiss => this.close_list(window, cx),
         })
         .detach();
         self.list = Some(list);

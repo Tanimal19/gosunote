@@ -133,3 +133,33 @@ fn a_new_note_closes_the_list(cx: &mut TestAppContext) {
     cx.simulate_keystrokes(shortcut!("p"));
     assert_eq!(listed(&note, cx).unwrap(), [">fresh", "one"]);
 }
+
+#[gpui::test]
+fn deleting_notes(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let (note, cx) = open(directory.path(), &["one", "two", "three"], cx);
+    cx.simulate_input("!");
+    cx.simulate_keystrokes(shortcut!("p"));
+    cx.simulate_keystrokes("down down");
+    cx.simulate_keystrokes(shortcut!("backspace"));
+    assert_eq!(listed(&note, cx).unwrap(), ["one!", ">two"]);
+    assert_eq!(text(&note, cx), "one!");
+
+    // Deleting the open note shows the next one, and autosave does not bring it back.
+    cx.simulate_keystrokes("up");
+    cx.simulate_keystrokes(shortcut!("backspace"));
+    assert_eq!(listed(&note, cx).unwrap(), [">two"]);
+    assert_eq!(text(&note, cx), "two");
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    assert!(!directory.path().join("0.md").exists());
+
+    cx.simulate_keystrokes(shortcut!("backspace"));
+    cx.simulate_keystrokes(shortcut!("backspace"));
+    assert_eq!(listed(&note, cx).unwrap(), [""; 0]);
+    cx.simulate_keystrokes("escape");
+    assert_eq!(text(&note, cx), "");
+    cx.simulate_input("again");
+    cx.simulate_keystrokes(shortcut!("p"));
+    assert_eq!(listed(&note, cx).unwrap(), [">again"]);
+}

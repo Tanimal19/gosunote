@@ -32,11 +32,7 @@ pub struct Autosave {
 impl Autosave {
     /// Opens the latest note in `directory`, or a new one.
     pub fn start(directory: PathBuf, input: Entity<TextInput>, cx: &mut App) -> Entity<Self> {
-        let path = notes::list(&directory)
-            .into_iter()
-            .next()
-            .map(|note| note.path)
-            .unwrap_or_else(|| notes::new_path(&directory));
+        let path = notes::latest_or_new(&directory);
         let autosave = cx.new(|cx| {
             cx.subscribe(&input, |this: &mut Self, _, _: &Edited, cx| {
                 if this.enabled {
@@ -78,6 +74,18 @@ impl Autosave {
     pub fn open(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         if path != self.file.path && self.save_now(cx) {
             self.load(path, cx);
+        }
+    }
+
+    /// Moves a note to the system trash. If it was the current one, opens the latest of the rest.
+    pub fn delete(&mut self, path: &Path, cx: &mut Context<Self>) {
+        if let Err(error) = notes::move_to_trash(path) {
+            self.error = Some(format!("刪除失敗：{error}").into());
+            cx.notify();
+        } else if path == self.file.path {
+            self.unsaved = false;
+            self.save_task = None;
+            self.load(notes::latest_or_new(&self.directory), cx);
         }
     }
 

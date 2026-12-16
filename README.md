@@ -16,11 +16,12 @@ It is being rewritten in pure Rust with [GPUI](https://gpui.rs): native renderin
 - [x] **Multi-line text editor** with IME support, undo / redo and scrolling
 - [ ] **Basic Markdown**: headings, bold / italic, bullet and numbered lists
   - Markers are hidden, except on the line being edited
-- [x] **Auto-save** to a local `.md` file (no cloud, no login)
-  - macOS: `~/Library/Application Support/gosunote/note.md`
-  - Windows: `%APPDATA%\gosunote\note.md`
+- [x] **Multiple notes** with a filterable list
+- [x] **Auto-save** to local `.md` files, one per note (no cloud, no login)
+  - macOS: `~/Library/Application Support/gosunote/`
+  - Windows: `%APPDATA%\gosunote\`
 
-Not planned for the first version: multi-note management, checklists, code highlighting.
+Not planned for the first version: checklists, code highlighting.
 
 ## ⌨️ Hotkeys
 
@@ -28,6 +29,9 @@ Not planned for the first version: multi-note management, checklists, code highl
 |---|---|---|
 | Show / hide (global) | `Cmd+Shift+Space` | `Ctrl+Shift+Space` |
 | Transparent / solid (global) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
+| New note | `Cmd+N` | `Ctrl+N` |
+| Note list | `Cmd+P` | `Ctrl+P` |
+| Delete the selected note (in the list) | `Cmd+Backspace` | `Ctrl+Backspace` |
 | Undo | `Cmd+Z` | `Ctrl+Z` |
 | Redo | `Cmd+Shift+Z` | `Ctrl+Y` |
 | Quit | `Cmd+Q` | `Ctrl+Q` |

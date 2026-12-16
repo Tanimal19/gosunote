@@ -10,10 +10,14 @@ use crate::{
     notes::NoteEntry,
 };
 
-actions!(note_list, [SelectPrevious, SelectNext, Confirm, Cancel]);
+actions!(
+    note_list,
+    [SelectPrevious, SelectNext, Confirm, Cancel, Delete]
+);
 
 pub enum NoteListEvent {
     Open(PathBuf),
+    Delete(PathBuf),
     Dismiss,
 }
 
@@ -42,6 +46,13 @@ impl NoteList {
         }
     }
 
+    /// Keeps the filter and, as far as possible, the position of the selection.
+    pub fn set_entries(&mut self, entries: Vec<NoteEntry>, cx: &mut Context<Self>) {
+        self.entries = entries;
+        let last = self.matches(cx).len().saturating_sub(1);
+        self.select(self.selected.min(last), cx);
+    }
+
     fn matches(&self, cx: &App) -> Vec<&NoteEntry> {
         let filter = self.filter.read(cx).text().trim().to_lowercase();
         self.entries
@@ -65,13 +76,19 @@ impl NoteList {
         self.select((self.selected + 1).min(last), cx);
     }
 
+    fn selected_path(&self, cx: &App) -> Option<PathBuf> {
+        Some(self.matches(cx).get(self.selected)?.path.clone())
+    }
+
     fn confirm(&mut self, _: &Confirm, _: &mut Window, cx: &mut Context<Self>) {
-        let path = self
-            .matches(cx)
-            .get(self.selected)
-            .map(|entry| entry.path.clone());
-        if let Some(path) = path {
+        if let Some(path) = self.selected_path(cx) {
             cx.emit(NoteListEvent::Open(path));
+        }
+    }
+
+    fn delete(&mut self, _: &Delete, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(path) = self.selected_path(cx) {
+            cx.emit(NoteListEvent::Delete(path));
         }
     }
 
@@ -132,6 +149,7 @@ impl Render for NoteList {
             .on_action(cx.listener(Self::select_next))
             .on_action(cx.listener(Self::confirm))
             .on_action(cx.listener(Self::cancel))
+            .on_action(cx.listener(Self::delete))
             .size_full()
             .flex()
             .flex_col()
@@ -167,6 +185,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("down", SelectNext, context),
         KeyBinding::new("enter", Confirm, context),
         KeyBinding::new("escape", Cancel, context),
+        KeyBinding::new(shortcut!("backspace"), Delete, context),
     ]);
 }
 
