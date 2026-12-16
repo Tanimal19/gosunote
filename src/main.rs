@@ -1,7 +1,19 @@
+/// `$key` with Cmd on macOS and Ctrl elsewhere.
+macro_rules! shortcut {
+    ($key:literal) => {
+        if cfg!(target_os = "macos") {
+            concat!("cmd-", $key)
+        } else {
+            concat!("ctrl-", $key)
+        }
+    };
+}
+
 mod autosave;
 mod history;
 mod input;
 mod layout;
+mod notes;
 
 use std::path::PathBuf;
 
@@ -18,7 +30,7 @@ use gpui::{
 use gpui_platform::application;
 use input::TextInput;
 
-actions!(gosunote, [Quit]);
+actions!(gosunote, [NewNote, Quit]);
 
 #[cfg(target_os = "macos")]
 const HOTKEY_MODS: Modifiers = Modifiers::META.union(Modifiers::SHIFT);
@@ -39,16 +51,21 @@ struct Note {
 }
 
 impl Note {
-    fn new(path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(directory: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(TextInput::new);
         window.focus(&input.focus_handle(cx), cx);
-        let autosave = Autosave::start(path, input.clone(), cx);
+        let autosave = Autosave::start(directory, input.clone(), cx);
         cx.observe(&autosave, |_, _, cx| cx.notify()).detach();
         Self {
             input,
             autosave,
             transparent: true,
         }
+    }
+
+    fn new_note(&mut self, _: &NewNote, _: &mut Window, cx: &mut Context<Self>) {
+        self.autosave
+            .update(cx, |autosave, cx| autosave.open_new(cx));
     }
 
     fn toggle_visible(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -76,6 +93,7 @@ impl Render for Note {
             (hsla(48. / 360., 1., 0.97, 1.), hsla(0., 0.03, 0.06, 1.))
         };
         div()
+            .on_action(cx.listener(Self::new_note))
             .size_full()
             .flex()
             .flex_col()
@@ -197,22 +215,22 @@ fn listen_hotkeys(window: WindowHandle<Note>, cx: &mut App) -> anyhow::Result<()
     Ok(())
 }
 
+fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new(shortcut!("n"), NewNote, None),
+        KeyBinding::new(shortcut!("q"), Quit, None),
+    ]);
+}
+
 fn main() {
     application().run(|cx: &mut App| {
         input::bind_keys(cx);
         cx.set_quit_mode(QuitMode::LastWindowClosed);
         cx.on_action(|_: &Quit, cx| cx.quit());
-        cx.bind_keys([KeyBinding::new(
-            if cfg!(target_os = "macos") {
-                "cmd-q"
-            } else {
-                "ctrl-q"
-            },
-            Quit,
-            None,
-        )]);
+        bind_keys(cx);
 
-        let path = autosave::default_path().expect("the user has no application data directory");
+        let directory =
+            notes::default_directory().expect("the user has no application data directory");
         let bounds = Bounds::centered(None, size(px(320.), px(400.)), cx);
         let opening = cx.open_window(
             WindowOptions {
@@ -231,7 +249,7 @@ fn main() {
             |window, cx| {
                 #[cfg(target_os = "macos")]
                 hide_on_minimize(window);
-                cx.new(|cx| Note::new(path, window, cx))
+                cx.new(|cx| Note::new(directory, window, cx))
             },
         );
         cx.spawn(async move |cx| {
