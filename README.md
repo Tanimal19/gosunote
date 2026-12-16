@@ -14,7 +14,7 @@ It is being rewritten in pure Rust with [GPUI](https://gpui.rs): native renderin
 - [x] **Transparent background** (50% black, opaque white text), switchable to a solid background
 - [x] **Global hotkeys** to show / hide the note and toggle transparency
 - [x] **Multi-line text editor** with IME support, undo / redo and scrolling
-- [ ] **Basic Markdown**: headings, bold / italic, bullet and numbered lists
+- [x] **Basic Markdown**: headings, bold, bullet and numbered lists
   - Markers are hidden, except on the line being edited
 - [x] **Multiple notes** with a filterable list
 - [x] **Auto-save** to local `.md` files, one per note (no cloud, no login)

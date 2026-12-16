@@ -12,9 +12,13 @@ use gpui::{
 use unicode_segmentation::*;
 
 use crate::history::{EditKind, History, Snapshot};
-use crate::layout::{Caret, TextLayout};
+use crate::layout::{Caret, Line, Piece, TextLayout};
+use crate::markdown::{self, SpanKind};
 
 const PADDING_X: Pixels = px(12.);
+const LINE_HEIGHT: Pixels = px(24.);
+/// Text size of `#`, `##` and `###`, relative to the rest. Deeper headings are only bold.
+const HEADING_SCALES: [f32; 3] = [1.5, 1.25, 1.125];
 
 actions!(
     text_input,
@@ -66,6 +70,9 @@ pub struct TextInput {
     /// Bounds of the whole text, including the rows scrolled out of view.
     last_bounds: Option<Bounds<Pixels>>,
     is_selecting: bool,
+    /// The line around this offset shows its Markdown markers. Follows the caret, except while
+    /// selecting with the mouse, when text must not shift under the pointer.
+    revealed_offset: usize,
 }
 
 impl TextInput {
@@ -294,8 +301,12 @@ impl TextInput {
         }
     }
 
-    fn on_mouse_up(&mut self, _: &MouseUpEvent, _window: &mut Window, _: &mut Context<Self>) {
-        self.is_selecting = false;
+    fn on_mouse_up(&mut self, _: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_selecting {
+            self.is_selecting = false;
+            self.reveal_caret = true;
+            cx.notify();
+        }
     }
 
     fn on_mouse_move(
@@ -314,11 +325,9 @@ impl TextInput {
     }
 
     fn on_scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(layout) = self.last_layout.as_ref() {
-            // The next prepaint clamps this to the text.
-            self.scroll_top -= event.delta.pixel_delta(layout.line_height()).y;
-            cx.notify();
-        }
+        // The next prepaint clamps this to the text.
+        self.scroll_top -= event.delta.pixel_delta(LINE_HEIGHT).y;
+        cx.notify();
     }
 
     fn show_character_palette(
@@ -510,6 +519,7 @@ impl TextInput {
             last_layout: None,
             last_bounds: None,
             is_selecting: false,
+            revealed_offset: 0,
         }
     }
 }
@@ -654,7 +664,7 @@ impl EntityInputHandler for TextInput {
             };
             Bounds::new(
                 layout.caret_position(caret),
-                size(px(0.), layout.line_height()),
+                size(px(0.), layout.caret_height(caret)),
             )
         });
         Some(local + bounds.origin)
@@ -701,58 +711,135 @@ struct PrepaintState {
 
 fn shape(
     input: &TextInput,
+    revealed_offset: usize,
     style: &TextStyle,
-    line_height: Pixels,
-    wrap_width: Option<Pixels>,
+    wrap_width: Pixels,
     window: &Window,
 ) -> TextLayout {
-    let (display_text, text_color) = if input.content.is_empty() {
-        (input.placeholder.clone(), style.color.opacity(0.4))
-    } else {
-        (input.content.clone(), style.color)
-    };
+    if input.content.is_empty() {
+        let run = TextRun {
+            color: style.color.opacity(0.4),
+            ..style.to_run(input.placeholder.len())
+        };
+        let placeholder = input.placeholder.to_string();
+        let line = shape_line(
+            placeholder,
+            &[run],
+            Vec::new(),
+            1.,
+            style,
+            wrap_width,
+            window,
+        );
+        return TextLayout::new(input.content.clone(), vec![line]);
+    }
+    let mut start = 0;
+    let lines = input
+        .content
+        .split('\n')
+        .map(|source| {
+            let end = start + source.len();
+            let is_revealed = (start..=end).contains(&revealed_offset);
+            let marked = input.marked_range.as_ref().map_or(0..0, |marked| {
+                marked.start.clamp(start, end) - start..marked.end.clamp(start, end) - start
+            });
+            start = end + 1;
+            shape_markdown(source, is_revealed, marked, style, wrap_width, window)
+        })
+        .collect();
+    TextLayout::new(input.content.clone(), lines)
+}
 
-    let run = TextRun {
-        len: display_text.len(),
-        font: style.font(),
-        color: text_color,
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    };
-    let runs = if let Some(marked_range) = input.marked_range.as_ref() {
-        vec![
-            TextRun {
-                len: marked_range.start,
-                ..run.clone()
-            },
-            TextRun {
-                len: marked_range.end - marked_range.start,
-                underline: Some(UnderlineStyle {
-                    color: Some(run.color),
-                    thickness: px(1.0),
-                    wavy: false,
-                }),
-                ..run.clone()
-            },
-            TextRun {
-                len: display_text.len() - marked_range.end,
-                ..run
-            },
-        ]
-        .into_iter()
-        .filter(|run| run.len > 0)
-        .collect()
-    } else {
-        vec![run]
-    };
+/// `marked` is the part being composed with an IME.
+fn shape_markdown(
+    source: &str,
+    is_revealed: bool,
+    marked: Range<usize>,
+    style: &TextStyle,
+    wrap_width: Pixels,
+    window: &Window,
+) -> Line {
+    let parsed = markdown::parse(source);
+    let mut text = String::new();
+    let mut runs = Vec::new();
+    let mut pieces = Vec::new();
+    for span in parsed.spans {
+        let display_start = text.len();
+        let is_marker = span.kind != SpanKind::Text;
+        match span.kind {
+            SpanKind::Bullet if !is_revealed => text.push_str("• "),
+            _ if is_marker && !is_revealed => {}
+            _ => text.push_str(&source[span.range.clone()]),
+        }
+        let display = display_start..text.len();
 
-    let font_size = style.font_size.to_pixels(window.rem_size());
-    let lines = window
+        let mut run = style.to_run(display.len());
+        if span.bold || parsed.heading.is_some() {
+            run.font = run.font.bold();
+        }
+        if is_marker && is_revealed {
+            run.color = run.color.opacity(0.5);
+        }
+        let marked = marked.start.clamp(span.range.start, span.range.end)
+            ..marked.end.clamp(span.range.start, span.range.end);
+        if marked.is_empty() || display.len() != span.range.len() {
+            runs.push(run);
+        } else {
+            let underline = Some(UnderlineStyle {
+                color: Some(run.color),
+                thickness: px(1.0),
+                wavy: false,
+            });
+            runs.extend([
+                TextRun {
+                    len: marked.start - span.range.start,
+                    ..run.clone()
+                },
+                TextRun {
+                    len: marked.len(),
+                    underline,
+                    ..run.clone()
+                },
+                TextRun {
+                    len: span.range.end - marked.end,
+                    ..run
+                },
+            ]);
+        }
+        pieces.push(Piece {
+            source: span.range,
+            display,
+            is_opening: span.kind == SpanKind::Opening,
+        });
+    }
+    let scale = parsed
+        .heading
+        .and_then(|level| HEADING_SCALES.get(level - 1))
+        .copied()
+        .unwrap_or(1.);
+    shape_line(text, &runs, pieces, scale, style, wrap_width, window)
+}
+
+fn shape_line(
+    text: String,
+    runs: &[TextRun],
+    pieces: Vec<Piece>,
+    scale: f32,
+    style: &TextStyle,
+    wrap_width: Pixels,
+    window: &Window,
+) -> Line {
+    let font_size = style.font_size.to_pixels(window.rem_size()) * scale;
+    let shaped = window
         .text_system()
-        .shape_text(display_text, font_size, &runs, wrap_width, None)
-        .unwrap();
-    TextLayout::new(input.content.clone(), lines.into_vec(), line_height)
+        .shape_text(text.into(), font_size, runs, Some(wrap_width), None)
+        .unwrap()
+        .remove(0);
+    Line {
+        shaped,
+        pieces,
+        row_height: LINE_HEIGHT * scale,
+    }
 }
 
 impl Element for TextElement {
@@ -791,14 +878,19 @@ impl Element for TextElement {
     ) -> Self::PrepaintState {
         let input = self.input.read(cx);
         let style = window.text_style();
-        let line_height = window.line_height();
-        let layout = shape(input, &style, line_height, Some(bounds.size.width), window);
+        let revealed_offset = if input.is_selecting {
+            input.revealed_offset
+        } else {
+            input.cursor_offset()
+        };
+        let layout = shape(input, revealed_offset, &style, bounds.size.width, window);
 
         let caret_position = layout.caret_position(input.caret());
+        let caret_height = layout.caret_height(input.caret());
         let mut scroll_top = input.scroll_top;
         if input.reveal_caret {
             scroll_top = scroll_top
-                .max(caret_position.y + line_height - bounds.size.height)
+                .max(caret_position.y + caret_height - bounds.size.height)
                 .min(caret_position.y);
         }
         let max_scroll_top = (layout.height() - bounds.size.height).max(px(0.));
@@ -812,7 +904,7 @@ impl Element for TextElement {
             fill(
                 Bounds::new(
                     text_bounds.origin + caret_position,
-                    size(px(2.), line_height),
+                    size(px(2.), caret_height),
                 ),
                 style.color,
             )
@@ -825,6 +917,7 @@ impl Element for TextElement {
         self.input.update(cx, |input, _cx| {
             input.scroll_top = scroll_top;
             input.reveal_caret = false;
+            input.revealed_offset = revealed_offset;
         });
         PrepaintState {
             text_bounds,
@@ -918,7 +1011,7 @@ impl Render for TextInput {
             .size_full()
             .px(PADDING_X)
             .on_scroll(cx.listener(Self::on_scroll))
-            .line_height(px(24.))
+            .line_height(LINE_HEIGHT)
             .text_size(px(16.))
             .child(TextElement { input: cx.entity() })
     }

@@ -442,3 +442,112 @@ fn long_notes_scroll_with_the_caret_and_the_wheel(cx: &mut TestAppContext) {
     check(&input, cx, "|", (0, 0));
     assert_eq!(visible_row(&input, cx), 0.);
 }
+
+#[track_caller]
+fn check_displayed(input: &Entity<TextInput>, cx: &mut VisualTestContext, expected: &str) {
+    cx.run_until_parked();
+    input.read_with(cx, |input, _| {
+        assert_eq!(input.current_layout().unwrap().displayed_text(), expected);
+    });
+}
+
+#[gpui::test]
+fn markdown_markers_hide_except_on_the_caret_line(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 40.);
+    cx.simulate_input("# Title");
+    check_displayed(&input, cx, "# Title");
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("- a **b** c");
+    check_displayed(&input, cx, "Title\n- a **b** c");
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("1. __d__");
+    check_displayed(&input, cx, "Title\n• a b c\n1. __d__");
+    cx.simulate_keystrokes("up");
+    check_displayed(&input, cx, "Title\n- a **b** c\n1. d");
+    cx.simulate_keystrokes("up");
+    check_displayed(&input, cx, "# Title\n• a b c\n1. d");
+    input.read_with(cx, |input, _| {
+        assert_eq!(input.text(), "# Title\n- a **b** c\n1. __d__");
+    });
+}
+
+#[gpui::test]
+fn only_real_markdown_is_hidden(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 40.);
+    for (source, displayed) in [
+        ("###### six", "six"),
+        ("####### seven", "####### seven"),
+        ("#tag", "#tag"),
+        ("# ", "# "),
+        ("  * nested", "  • nested"),
+        ("-5 + 3", "-5 + 3"),
+        ("*italic* _italic_", "*italic* _italic_"),
+        ("***both***", "*both*"),
+        ("**a *b* __c__**", "a *b* c"),
+        ("**a****b**", "ab"),
+        ("__init **x**", "__init x"),
+        ("*a**b*", "*a**b*"),
+        ("**中文。**中文", "中文。中文"),
+        ("**open", "**open"),
+        ("****", "****"),
+        ("2 ** 3 ** 4", "2 ** 3 ** 4"),
+        ("my__long__name", "my__long__name"),
+    ] {
+        input.update(cx, |input, cx| {
+            input.set_text(&format!("{source}\n"), cx);
+        });
+        check_displayed(&input, cx, &format!("{displayed}\n"));
+    }
+}
+
+#[gpui::test]
+fn clicks_and_drags_map_to_the_source_behind_hidden_markers(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 40.);
+    let none = Modifiers::default();
+    cx.simulate_input("x **bold** y");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+
+    // Nothing shifts until the button is released, so a shaky click selects nothing.
+    let target = at(&input, cx, 4., 0.);
+    cx.simulate_mouse_down(target, MouseButton::Left, none);
+    check_displayed(&input, cx, "x bold y\n");
+    cx.simulate_mouse_move(target + point(px(1.), px(0.)), MouseButton::Left, none);
+    check_selected(&input, cx, "");
+    cx.simulate_mouse_up(target, MouseButton::Left, none);
+    check(&input, cx, "x **bo|ld** y\n", (6, 0));
+    check_displayed(&input, cx, "x **bold** y\n");
+
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    let (start, end) = (at(&input, cx, 2., 0.), at(&input, cx, 6., 0.));
+    cx.simulate_mouse_down(start, MouseButton::Left, none);
+    cx.simulate_mouse_move(end, MouseButton::Left, none);
+    cx.simulate_mouse_up(end, MouseButton::Left, none);
+    check_selected(&input, cx, "**bold**");
+}
+
+#[gpui::test]
+fn headings_are_taller_and_rows_below_stay_clickable(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 6.);
+    // 1.5 times the size: 4 chars per row, 36px tall.
+    cx.simulate_input("# abcdef");
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("**gh**");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let origin = input.read_with(cx, |input, _| {
+        let layout = input.current_layout().unwrap();
+        assert_eq!(layout.displayed_text(), "abcdef\ngh\n");
+        assert_eq!(layout.height(), px(2. * 36. + 2. * LINE));
+        input.last_bounds.unwrap().origin
+    });
+    let click = |cx: &mut VisualTestContext, x: f32, y: f32| {
+        cx.simulate_click(origin + point(px(x * CHAR), px(y)), Modifiers::default());
+        cx.run_until_parked();
+        input.read_with(cx, |input, _| input.cursor_offset())
+    };
+    assert_eq!(click(cx, 1., 80.), "# abcdef\n**g".len());
+    cx.simulate_keystrokes("down");
+    assert_eq!(click(cx, 1.5, 60.), "# abcde".len());
+}
