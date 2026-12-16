@@ -9,10 +9,29 @@
   <br>
   Always on top, see-through, and mouse-free.
   <br><br>
+  <a href="#download">Download&nbsp;&rsaquo;</a>
+  &nbsp;&nbsp;
   <a href="#hotkeys">Hotkeys&nbsp;&rsaquo;</a>
   &nbsp;&nbsp;
   <a href="#build-from-source">Build from source&nbsp;&rsaquo;</a>
 </p>
+
+<br>
+
+## Download
+
+**[Download for macOS](https://github.com/Tanimal19/gosunote/releases/latest/download/Gosunote-macos.zip)**
+(Apple Silicon and Intel). Unzip it and move `Gosunote.app` to Applications.
+
+The app is not notarized by Apple, so macOS blocks it the first time. Try to
+open it once, then go to **System Settings → Privacy & Security** and click
+**Open Anyway**. Or run:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Gosunote.app
+```
+
+On Windows, [build from source](#build-from-source).
 
 <br>
 
@@ -85,9 +104,10 @@ cargo run
 Requires the latest stable [Rust](https://rustup.rs), plus Xcode Command Line
 Tools on macOS or MSVC Build Tools on Windows.
 
-To build `target/release/Gosunote.app` on macOS, signed ad hoc for your own Mac:
+To build a universal `target/release/Gosunote.app` on macOS, plus a zip of it:
 
 ```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
 scripts/bundle-macos.sh
 ```
 
