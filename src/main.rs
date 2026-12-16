@@ -16,6 +16,7 @@ mod layout;
 mod markdown;
 mod note_list;
 mod notes;
+mod opacity;
 
 use std::path::PathBuf;
 
@@ -32,8 +33,18 @@ use gpui::{
 use gpui_platform::application;
 use input::TextInput;
 use note_list::{NoteList, NoteListEvent};
+use opacity::Opacity;
 
-actions!(gosunote, [NewNote, ToggleNoteList, Quit]);
+actions!(
+    gosunote,
+    [
+        NewNote,
+        ToggleNoteList,
+        IncreaseOpacity,
+        DecreaseOpacity,
+        Quit
+    ]
+);
 
 #[cfg(target_os = "macos")]
 const HOTKEY_MODS: Modifiers = Modifiers::META.union(Modifiers::SHIFT);
@@ -53,19 +64,23 @@ struct Note {
     /// Shown over the editor while open.
     list: Option<Entity<NoteList>>,
     transparent: bool,
+    opacity: Opacity,
+    directory: PathBuf,
 }
 
 impl Note {
     fn new(directory: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| TextInput::new("Write something…", cx));
         window.focus(&input.focus_handle(cx), cx);
-        let autosave = Autosave::start(directory, input.clone(), cx);
+        let autosave = Autosave::start(directory.clone(), input.clone(), cx);
         cx.observe(&autosave, |_, _, cx| cx.notify()).detach();
         Self {
             input,
             autosave,
             list: None,
             transparent: true,
+            opacity: Opacity::load(&directory),
+            directory,
         }
     }
 
@@ -132,18 +147,40 @@ impl Note {
         window.set_background_appearance(background(self.transparent));
         cx.notify();
     }
+
+    fn increase_opacity(&mut self, _: &IncreaseOpacity, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_opacity(self.opacity.increased(), cx);
+    }
+
+    fn decrease_opacity(&mut self, _: &DecreaseOpacity, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_opacity(self.opacity.decreased(), cx);
+    }
+
+    fn set_opacity(&mut self, opacity: Opacity, cx: &mut Context<Self>) {
+        // On the solid background the change would not be visible.
+        if !self.transparent || opacity == self.opacity {
+            return;
+        }
+        self.opacity = opacity;
+        if let Err(error) = opacity.save(&self.directory) {
+            eprintln!("failed to save the opacity: {error}");
+        }
+        cx.notify();
+    }
 }
 
 impl Render for Note {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (background, text) = if self.transparent {
-            (hsla(0., 0., 0., 0.5), hsla(0., 0., 1., 1.))
+            (hsla(0., 0., 0., self.opacity.alpha()), hsla(0., 0., 1., 1.))
         } else {
             (hsla(48. / 360., 1., 0.97, 1.), hsla(0., 0.03, 0.06, 1.))
         };
         div()
             .on_action(cx.listener(Self::new_note))
             .on_action(cx.listener(Self::toggle_list))
+            .on_action(cx.listener(Self::increase_opacity))
+            .on_action(cx.listener(Self::decrease_opacity))
             .size_full()
             .flex()
             .flex_col()
@@ -291,6 +328,8 @@ fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new(shortcut!("n"), NewNote, None),
         KeyBinding::new(shortcut!("p"), ToggleNoteList, None),
+        KeyBinding::new(shortcut!("shift-up"), IncreaseOpacity, None),
+        KeyBinding::new(shortcut!("shift-down"), DecreaseOpacity, None),
         KeyBinding::new(shortcut!("q"), Quit, None),
     ]);
 }

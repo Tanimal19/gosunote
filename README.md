@@ -11,7 +11,7 @@ It is being rewritten in pure Rust with [GPUI](https://gpui.rs): native renderin
 ## ✨ Features
 
 - [x] **Always on top**, borderless window
-- [x] **Transparent background** (50% black, opaque white text), switchable to a solid background
+- [x] **Transparent background** (black with adjustable opacity, 50% by default; opaque white text), switchable to a solid background
 - [x] **Global hotkeys** to show / hide the note and toggle transparency
 - [x] **Multi-line text editor** with IME support, undo / redo and scrolling
 - [x] **Basic Markdown**: headings, bold, bullet and numbered lists
@@ -29,6 +29,7 @@ Not planned for the first version: checklists, code highlighting.
 |---|---|---|
 | Show / hide (global) | `Cmd+Shift+Space` | `Ctrl+Shift+Space` |
 | Transparent / solid (global) | `Cmd+Shift+O` | `Ctrl+Shift+O` |
+| More / less opaque background, in transparent mode | `Cmd+Shift+↑` / `Cmd+Shift+↓` | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` |
 | New note | `Cmd+N` | `Ctrl+N` |
 | Note list | `Cmd+P` | `Ctrl+P` |
 | Delete the selected note (in the list) | `Cmd+Backspace` | `Ctrl+Backspace` |
