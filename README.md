@@ -16,7 +16,9 @@ It is being rewritten in pure Rust with [GPUI](https://gpui.rs): native renderin
 - [x] **Multi-line text editor** with IME support, undo / redo and scrolling
 - [ ] **Basic Markdown**: headings, bold / italic, bullet and numbered lists
   - Markers are hidden, except on the line being edited
-- [ ] **Auto-save** to a local `.md` file (no cloud, no login)
+- [x] **Auto-save** to a local `.md` file (no cloud, no login)
+  - macOS: `~/Library/Application Support/gosunote/note.md`
+  - Windows: `%APPDATA%\gosunote\note.md`
 
 Not planned for the first version: multi-note management, checklists, code highlighting.
 

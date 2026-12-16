@@ -273,14 +273,9 @@ fn existing_selection_and_ime_work_across_rows(cx: &mut TestAppContext) {
 #[gpui::test]
 fn clicking_blank_space_in_the_note_moves_the_caret(cx: &mut TestAppContext) {
     cx.update(bind_keys);
-    let (note, cx) = cx.add_window_view(|window, cx| {
-        let input = cx.new(TextInput::new);
-        window.focus(&input.focus_handle(cx), cx);
-        crate::Note {
-            input,
-            transparent: true,
-        }
-    });
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("note.md");
+    let (note, cx) = cx.add_window_view(|window, cx| crate::Note::new(path, window, cx));
     let input = note.read_with(cx, |note, _| note.input.clone());
     cx.simulate_input("ab");
     cx.simulate_keystrokes("home");

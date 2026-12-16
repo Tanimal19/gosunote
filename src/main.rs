@@ -1,7 +1,11 @@
+mod autosave;
 mod history;
 mod input;
 mod layout;
 
+use std::path::PathBuf;
+
+use autosave::Autosave;
 use global_hotkey::{
     GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState,
     hotkey::{Code, HotKey, Modifiers},
@@ -30,10 +34,23 @@ const TITLEBAR_HEIGHT: Pixels = if cfg!(target_os = "macos") {
 
 struct Note {
     input: Entity<TextInput>,
+    autosave: Entity<Autosave>,
     transparent: bool,
 }
 
 impl Note {
+    fn new(path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let input = cx.new(TextInput::new);
+        window.focus(&input.focus_handle(cx), cx);
+        let autosave = Autosave::start(path, input.clone(), cx);
+        cx.observe(&autosave, |_, _, cx| cx.notify()).detach();
+        Self {
+            input,
+            autosave,
+            transparent: true,
+        }
+    }
+
     fn toggle_visible(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if window.is_window_active() {
             set_visible(window, cx, false);
@@ -52,7 +69,7 @@ impl Note {
 }
 
 impl Render for Note {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (background, text) = if self.transparent {
             (hsla(0., 0., 0., 0.5), hsla(0., 0., 1., 1.))
         } else {
@@ -72,6 +89,16 @@ impl Render for Note {
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()),
             )
             .child(div().flex_1().child(self.input.clone()))
+            .children(self.autosave.read(cx).error().map(|error| {
+                div()
+                    .flex_none()
+                    .px(px(12.))
+                    .py(px(4.))
+                    .text_size(px(12.))
+                    .bg(hsla(0., 0.7, 0.4, 1.))
+                    .text_color(hsla(0., 0., 1., 1.))
+                    .child(error)
+            }))
     }
 }
 
@@ -185,6 +212,7 @@ fn main() {
             None,
         )]);
 
+        let path = autosave::default_path().expect("the user has no application data directory");
         let bounds = Bounds::centered(None, size(px(320.), px(400.)), cx);
         let opening = cx.open_window(
             WindowOptions {
@@ -201,14 +229,9 @@ fn main() {
                 ..Default::default()
             },
             |window, cx| {
-                let input = cx.new(TextInput::new);
-                window.focus(&input.focus_handle(cx), cx);
                 #[cfg(target_os = "macos")]
                 hide_on_minimize(window);
-                cx.new(|_| Note {
-                    input,
-                    transparent: true,
-                })
+                cx.new(|cx| Note::new(path, window, cx))
             },
         );
         cx.spawn(async move |cx| {

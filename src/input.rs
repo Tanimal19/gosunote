@@ -3,10 +3,11 @@ use std::ops::Range;
 
 use gpui::{
     App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, DispatchPhase, ElementId,
-    ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable, GlobalElementId,
-    KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad,
-    Pixels, Point, ScrollEvent, SharedString, Style, TextRun, TextStyle, UTF16Selection,
-    UnderlineStyle, Window, actions, div, fill, point, prelude::*, px, relative, rgba, size,
+    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
+    GlobalElementId, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, PaintQuad, Pixels, Point, ScrollEvent, SharedString, Style, TextRun, TextStyle,
+    UTF16Selection, UnderlineStyle, Window, actions, div, fill, point, prelude::*, px, relative,
+    rgba, size,
 };
 use unicode_segmentation::*;
 
@@ -40,6 +41,11 @@ actions!(
         Redo,
     ]
 );
+
+/// Emitted whenever the user changes the text.
+pub struct Edited;
+
+impl EventEmitter<Edited> for TextInput {}
 
 pub struct TextInput {
     focus_handle: FocusHandle,
@@ -226,6 +232,7 @@ impl TextInput {
         self.selection_reversed = snapshot.selection_reversed;
         self.caret_changed();
         window.notify_text_input_changed(&self.focus_handle);
+        cx.emit(Edited);
         cx.notify();
     }
 
@@ -263,6 +270,7 @@ impl TextInput {
         self.selection_reversed = false;
         self.caret_changed();
         window.notify_text_input_changed(&self.focus_handle);
+        cx.emit(Edited);
         cx.notify();
     }
 
@@ -324,12 +332,7 @@ impl TextInput {
 
     fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.replace_text_in_range(
-                None,
-                &text.replace("\r\n", "\n").replace('\r', "\n"),
-                window,
-                cx,
-            );
+            self.replace_text_in_range(None, &normalize_newlines(&text), window, cx);
         }
     }
 
@@ -476,6 +479,21 @@ impl TextInput {
             .unwrap_or(self.content.len())
     }
 
+    pub fn text(&self) -> SharedString {
+        self.content.clone()
+    }
+
+    /// Replaces everything with a loaded note. This is not an edit, so it cannot be undone.
+    pub fn set_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.content = normalize_newlines(text).into();
+        self.selected_range = self.content.len()..self.content.len();
+        self.selection_reversed = false;
+        self.marked_range = None;
+        self.history = History::default();
+        self.caret_changed();
+        cx.notify();
+    }
+
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
             focus_handle: cx.focus_handle(),
@@ -494,6 +512,10 @@ impl TextInput {
             is_selecting: false,
         }
     }
+}
+
+fn normalize_newlines(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 impl EntityInputHandler for TextInput {
