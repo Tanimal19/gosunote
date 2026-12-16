@@ -21,7 +21,7 @@
 ## Download
 
 **[Download for macOS](https://github.com/Tanimal19/gosunote/releases/latest/download/Gosunote-macos.zip)**
-(Apple Silicon and Intel). Unzip it and move `Gosunote.app` to Applications.
+(Apple Silicon only). Unzip it and move `Gosunote.app` to Applications.
 
 The app is not notarized by Apple, so macOS blocks it the first time. Try to
 open it once, then go to **System Settings → Privacy & Security** and click
@@ -31,7 +31,7 @@ open it once, then go to **System Settings → Privacy & Security** and click
 xattr -dr com.apple.quarantine /Applications/Gosunote.app
 ```
 
-On Windows, [build from source](#build-from-source).
+On Windows or an Intel Mac, [build from source](#build-from-source).
 
 <br>
 
@@ -104,10 +104,9 @@ cargo run
 Requires the latest stable [Rust](https://rustup.rs), plus Xcode Command Line
 Tools on macOS or MSVC Build Tools on Windows.
 
-To build a universal `target/release/Gosunote.app` on macOS, plus a zip of it:
+To build `target/release/Gosunote.app` on macOS, plus a zip of it:
 
 ```sh
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
 scripts/bundle-macos.sh
 ```
 

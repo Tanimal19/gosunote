@@ -1,7 +1,6 @@
 #!/bin/sh
-# Builds a universal (Apple Silicon and Intel) target/release/Gosunote.app, and
+# Builds target/release/Gosunote.app for this Mac's architecture, and
 # target/release/Gosunote-macos.zip to attach to a GitHub release.
-# Needs both targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -12,13 +11,11 @@ zip=target/release/Gosunote-macos.zip
 export MACOSX_DEPLOYMENT_TARGET=11.0
 # Keep this machine's home directory out of the published binary.
 export RUSTFLAGS="--remap-path-prefix=$HOME=~"
-cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+cargo build --release --locked
 
 rm -rf "$app" "$zip"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-lipo -create -output "$app/Contents/MacOS/gosunote" \
-	target/aarch64-apple-darwin/release/gosunote \
-	target/x86_64-apple-darwin/release/gosunote
+cp target/release/gosunote "$app/Contents/MacOS/"
 cp assets/icons/icon.icns "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
