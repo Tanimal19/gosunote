@@ -80,6 +80,14 @@ impl Note {
         window.focus(&input.focus_handle(cx), cx);
         let autosave = Autosave::start(directory.clone(), input.clone(), cx);
         cx.observe(&autosave, |_, _, cx| cx.notify()).detach();
+        // The PopUp panel takes keyboard focus without activating the app, and macOS binds the
+        // input method to the active app, so IME composition and input source switching break.
+        cx.observe_window_activation(window, |_, window, cx| {
+            if window.is_window_active() {
+                cx.activate(true);
+            }
+        })
+        .detach();
         Self {
             input,
             autosave,
