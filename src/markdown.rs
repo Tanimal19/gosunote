@@ -2,6 +2,9 @@
 //! Numbered lists look the same as their source, so `parse` leaves them as text.
 use std::ops::Range;
 
+/// Columns per list level. Four nests under both `- ` and `1. ` in standard Markdown.
+const INDENT_WIDTH: usize = 4;
+
 #[derive(Clone, Copy, PartialEq)]
 pub enum SpanKind {
     Text,
@@ -104,6 +107,56 @@ pub fn list_prefix(line: &str) -> Option<ListPrefix> {
         len: indent.len() + digits.len() + marker.len(),
         next: format!("{indent}{next_number}{marker}"),
     })
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Shift {
+    Indent,
+    Outdent,
+}
+
+/// The indentation and marker of the list item `line` once moved by one level, or `None` when it
+/// cannot move. A numbered item continues the list it joins at the end of `above`, or starts at 1.
+pub fn shifted_prefix(above: &str, line: &str, shift: Shift) -> Option<String> {
+    let prefix = list_prefix(line)?;
+    let (old_width, marker) = split_indent(&line[..prefix.len]);
+    let width = match shift {
+        Shift::Indent => old_width + INDENT_WIDTH,
+        Shift::Outdent if old_width == 0 => return None,
+        Shift::Outdent => old_width.saturating_sub(INDENT_WIDTH),
+    };
+    let indent = " ".repeat(width);
+    let separator = marker.trim_start_matches(|c: char| c.is_ascii_digit());
+    if separator == marker {
+        return Some(indent + marker);
+    }
+    let sibling = above
+        .lines()
+        .rev()
+        .map_while(list_prefix)
+        .map(|item| {
+            let (width, next) = split_indent(&item.next);
+            (width, next.to_owned())
+        })
+        .find(|(item_width, _)| *item_width <= width)
+        .filter(|(item_width, next)| {
+            *item_width == width
+                && next.starts_with(|c: char| c.is_ascii_digit())
+                && next.ends_with(separator)
+        });
+    let marker = sibling.map_or_else(|| format!("1{separator}"), |(_, next)| next);
+    Some(indent + &marker)
+}
+
+/// The width of the indentation in columns, and the text after it.
+fn split_indent(line: &str) -> (usize, &str) {
+    let text = line.trim_start_matches([' ', '\t']);
+    let indent = &line[..line.len() - text.len()];
+    let width = indent
+        .chars()
+        .map(|c| if c == '\t' { INDENT_WIDTH } else { 1 })
+        .sum();
+    (width, text)
 }
 
 struct Marker {

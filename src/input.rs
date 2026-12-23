@@ -13,7 +13,7 @@ use unicode_segmentation::*;
 
 use crate::history::{EditKind, History, Snapshot};
 use crate::layout::{Caret, Line, Piece, TextLayout};
-use crate::markdown::{self, SpanKind};
+use crate::markdown::{self, Shift, SpanKind};
 
 const PADDING_X: Pixels = px(12.);
 const LINE_HEIGHT: Pixels = px(24.);
@@ -30,6 +30,8 @@ actions!(
         Up,
         Down,
         Newline,
+        Indent,
+        Outdent,
         SelectLeft,
         SelectRight,
         SelectUp,
@@ -159,15 +161,89 @@ impl TextInput {
             return;
         };
         if self.selected_range.is_empty() && line[prefix.len..].trim().is_empty() {
-            // Enter on an empty item ends the list.
+            // Enter on an empty item moves it one level out, or ends the list at the outermost level.
+            let above = &self.content[..line_start];
+            let outer = markdown::shifted_prefix(above, line, Shift::Outdent).unwrap_or_default();
             let range = line_start..line_start + line.len();
             self.history.end_group();
-            self.record_edit(&range, "");
+            self.record_edit(&range, &outer);
             self.history.end_group();
-            self.replace(range, "", window, cx);
+            self.replace(range, &outer, window, cx);
         } else {
             self.replace_text_in_range(None, &format!("\n{}", prefix.next), window, cx);
         }
+    }
+
+    fn indent(&mut self, _: &Indent, window: &mut Window, cx: &mut Context<Self>) {
+        self.shift_list_items(Shift::Indent, window, cx);
+    }
+
+    fn outdent(&mut self, _: &Outdent, window: &mut Window, cx: &mut Context<Self>) {
+        self.shift_list_items(Shift::Outdent, window, cx);
+    }
+
+    /// Moves every list item the selection touches by one level. Without any, the key keeps its
+    /// default behavior.
+    fn shift_list_items(&mut self, shift: Shift, window: &mut Window, cx: &mut Context<Self>) {
+        if self.marked_range.is_some() {
+            cx.propagate();
+            return;
+        }
+        let Range { start, end } = self.selected_range;
+        // A selection that stops at the start of a line does not touch that line.
+        let last = if start < end && self.content[..end].ends_with('\n') {
+            end - 1
+        } else {
+            end
+        };
+        let block_start = self.content[..start].rfind('\n').map_or(0, |ix| ix + 1);
+        let block_end = self.content[last..]
+            .find('\n')
+            .map_or(self.content.len(), |ix| last + ix);
+        let mut lines = self.content[block_start..block_end].lines();
+        if !lines.any(|line| markdown::list_prefix(line).is_some()) {
+            cx.propagate();
+            return;
+        }
+
+        let mut content = self.content[..block_start].to_owned();
+        let mut selected_range = self.selected_range.clone();
+        let mut line_start = block_start;
+        for line in self.content[block_start..block_end].split_inclusive('\n') {
+            let line_end = line_start + line.len();
+            let new_start = content.len();
+            let prefix = markdown::shifted_prefix(&content, line, shift);
+            let old_len = markdown::list_prefix(line).map_or(0, |prefix| prefix.len);
+            match &prefix {
+                Some(prefix) => content.extend([prefix, &line[old_len..]]),
+                None => content.push_str(line),
+            }
+            let new_len = prefix.map_or(old_len, |prefix| prefix.len());
+            for (old, new) in [
+                (start, &mut selected_range.start),
+                (end, &mut selected_range.end),
+            ] {
+                if (line_start..=line_end).contains(&old) {
+                    // Keeps the distance to the item's text, even from inside the marker.
+                    *new = new_start + (new_len + old - line_start).saturating_sub(old_len);
+                }
+            }
+            line_start = line_end;
+        }
+        if end > block_end {
+            selected_range.end = content.len() + end - block_end;
+        }
+        content.push_str(&self.content[block_end..]);
+        if content == *self.content {
+            return;
+        }
+        self.history.record(self.snapshot(), EditKind::Single);
+        let shifted = Snapshot {
+            content: content.into(),
+            selected_range,
+            selection_reversed: self.selection_reversed,
+        };
+        self.restore(shifted, window, cx);
     }
 
     fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {
@@ -1009,6 +1085,8 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::up))
             .on_action(cx.listener(Self::down))
             .on_action(cx.listener(Self::newline))
+            .on_action(cx.listener(Self::indent))
+            .on_action(cx.listener(Self::outdent))
             .on_action(cx.listener(Self::select_left))
             .on_action(cx.listener(Self::select_right))
             .on_action(cx.listener(Self::select_up))
@@ -1049,6 +1127,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("up", Up, None),
         KeyBinding::new("down", Down, None),
         KeyBinding::new("enter", Newline, None),
+        KeyBinding::new("tab", Indent, None),
+        KeyBinding::new("shift-tab", Outdent, None),
         KeyBinding::new("shift-left", SelectLeft, None),
         KeyBinding::new("shift-right", SelectRight, None),
         KeyBinding::new("shift-up", SelectUp, None),
