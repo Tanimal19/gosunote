@@ -76,6 +76,7 @@ note list finds a note by typing part of its title. No cloud, no login.
 | New note | `Cmd+N` | `Ctrl+N` |
 | Note list | `Cmd+P` | `Ctrl+P` |
 | Delete the selected note (in the list) | `Cmd+Backspace` | `Ctrl+Backspace` |
+| Indent / outdent a list item | `Tab` / `Shift+Tab` | `Tab` / `Shift+Tab` |
 | Undo | `Cmd+Z` | `Ctrl+Z` |
 | Redo | `Cmd+Shift+Z` | `Ctrl+Y` |
 | Quit | `Cmd+Q` | `Ctrl+Q` |

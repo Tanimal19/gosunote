@@ -593,3 +593,84 @@ fn enter_keeps_the_list_style_and_counts_up(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("home enter");
     check(&input, cx, "\n|- a", (0, 1));
 }
+
+#[gpui::test]
+fn tab_nests_a_list_item_and_shift_tab_moves_it_back(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 40.);
+    cx.simulate_input("- a");
+    cx.simulate_keystrokes("enter tab");
+    check(&input, cx, "- a\n    - |", (6, 1));
+    cx.simulate_input("b");
+    cx.simulate_keystrokes("enter tab");
+    cx.simulate_input("c");
+    check(&input, cx, "- a\n    - b\n        - c|", (11, 2));
+    cx.simulate_keystrokes("enter shift-tab shift-tab");
+    check(&input, cx, "- a\n    - b\n        - c\n- |", (2, 3));
+    check_displayed(&input, cx, "• a\n    • b\n        • c\n- ");
+    press(cx, "z");
+    check(&input, cx, "- a\n    - b\n        - c\n    - |", (6, 3));
+}
+
+#[gpui::test]
+fn nested_numbers_start_at_one_and_continue_the_outer_list(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 40.);
+    cx.simulate_input("1. a");
+    cx.simulate_keystrokes("enter tab");
+    cx.simulate_input("b");
+    check(&input, cx, "1. a\n    1. b|", (8, 1));
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("c");
+    cx.simulate_keystrokes("enter shift-tab");
+    check(&input, cx, "1. a\n    1. b\n    2. c\n2. |", (3, 3));
+    cx.simulate_keystrokes("tab");
+    check(&input, cx, "1. a\n    1. b\n    2. c\n    3. |", (7, 3));
+}
+
+#[gpui::test]
+fn tab_shifts_only_list_items_and_keeps_the_selection(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 40.);
+    cx.simulate_input("plain");
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    input.read_with(cx, |input, _| assert_eq!(input.text(), "plain\t"));
+
+    // Indentation from elsewhere, and the caret before the marker.
+    for (line, expected) in [("\t- a", "|- a"), ("  - a", "|- a"), ("- a", "|- a")] {
+        input.update(cx, |input, cx| input.set_text(line, cx));
+        cx.run_until_parked();
+        cx.simulate_keystrokes("home shift-tab");
+        check(&input, cx, expected, (0, 0));
+    }
+
+    input.update(cx, |input, cx| {
+        input.set_text("1. a\n2. b\nx\n- 中\n- d", cx)
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("home shift-up shift-up shift-up shift-up tab");
+    check_selected(&input, cx, "1. a\n    2. b\nx\n    - 中\n");
+    let shifted = "    |1. a\n    2. b\nx\n    - 中\n- d";
+    check(&input, cx, shifted, (4, 0));
+    cx.simulate_keystrokes("shift-tab");
+    check(&input, cx, "|1. a\n2. b\nx\n- 中\n- d", (0, 0));
+    check_selected(&input, cx, "1. a\n2. b\nx\n- 中\n");
+    press(cx, "z");
+    check(&input, cx, shifted, (4, 0));
+}
+
+#[gpui::test]
+fn enter_on_an_empty_nested_item_moves_it_out_one_level_at_a_time(cx: &mut TestAppContext) {
+    let (input, cx) = open(cx, 40.);
+    cx.simulate_input("1. a");
+    cx.simulate_keystrokes("enter tab");
+    cx.simulate_input("b");
+    cx.simulate_keystrokes("enter tab enter");
+    check(&input, cx, "1. a\n    1. b\n    2. |", (7, 2));
+    cx.simulate_keystrokes("enter");
+    check(&input, cx, "1. a\n    1. b\n2. |", (3, 2));
+    cx.simulate_keystrokes("enter");
+    check(&input, cx, "1. a\n    1. b\n|", (0, 2));
+    press(cx, "z");
+    check(&input, cx, "1. a\n    1. b\n2. |", (3, 2));
+    press(cx, "z");
+    check(&input, cx, "1. a\n    1. b\n    2. |", (7, 2));
+}
